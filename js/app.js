@@ -326,7 +326,7 @@ function renderSummary() {
     </div>`;
   $("#auto-site")?.addEventListener("click", () => { state.autoSite = true; save(); design(); });
   $("#copy-link").addEventListener("click", async (e) => {
-    try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { prompt("Copy this link:", shareLink()); }
+    try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { e.target.textContent = "Copy failed: your browser blocked the clipboard"; }
   });
   $("#export-plan").addEventListener("click", () => download("satismapdesign-plan.json", JSON.stringify({ plan: buildContext(data, plan, lg, state), nodes: state.nodes }, null, 2)));
 }
@@ -532,8 +532,13 @@ function renderMapData() {
   $("#md-import").addEventListener("click", openImport);
   $("#md-export").addEventListener("click", () => download("satismapdesign-nodes.json", JSON.stringify(state.nodes.map(({ id, demo, ...n }) => ({ ...n, resource: itemName(data, n.resource) })), null, 1)));
   $("#md-demo").addEventListener("click", () => { state.nodes = demoNodes(); save(); renderMapData(); updateMap(); });
-  $("#md-clear").addEventListener("click", () => {
-    if (!confirm(`Remove all ${state.nodes.length} nodes from the map?`)) return;
+  $("#md-clear").addEventListener("click", (e) => {
+    // Two clicks instead of confirm(), which sandboxed viewers block.
+    if (e.target.dataset.armed !== "1") {
+      e.target.dataset.armed = "1";
+      e.target.textContent = `Click again to remove ${state.nodes.length} nodes`;
+      return;
+    }
     state.nodes = []; lg = null; map.selected = null; save(); renderMapData(); updateMap();
   });
   $("#bg-file").addEventListener("change", async (e) => {
