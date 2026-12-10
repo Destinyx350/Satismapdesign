@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { solvePlan, defaultRecipeSet } from "../js/planner.js";
+import { assignNodes, bestSite, transportOptions, planLogistics, demoNodes, geometricMedian, layoutPlatform } from "../js/logistics.js";
+
+const data = JSON.parse(readFileSync(new URL("../data/game-data.json", import.meta.url)));
+
+test("nearest nodes are used first and clocks stay within 250%", () => {
+  const nodes = [
+    { id: "a", resource: "Desc_OreIron_C", purity: "normal", x: 100, y: 0 },
+    { id: "b", resource: "Desc_OreIron_C", purity: "pure", x: 2000, y: 0 },
+  ];
+  const { extraction, shortages } = assignNodes(data, { Desc_OreIron_C: 700 }, nodes, { x: 0, y: 0 }, { minerTier: 3, maxClock: 2.5 });
+  assert.equal(extraction[0].node.id, "a");
+  assert.equal(extraction[0].rate, 600); // Mk.3 normal at 250%
+  assert.equal(extraction[1].rate, 100);
+  assert.ok(extraction.every((e) => e.clock <= 2.5));
+  assert.deepEqual(shortages, {});
+});
+
+test("shortages are reported when nodes run out", () => {
+  const nodes = [{ id: "a", resource: "Desc_OreIron_C", purity: "impure", x: 0, y: 0 }];
+  const { shortages } = assignNodes(data, { Desc_OreIron_C: 500 }, nodes, { x: 0, y: 0 }, { minerTier: 1, maxClock: 1 });
+  assert.equal(shortages.Desc_OreIron_C, 470);
+});
+
+test("geometric median sits between weighted points", () => {
+  const p = geometricMedian([{ x: 0, y: 0, w: 1 }, { x: 100, y: 0, w: 1 }, { x: 50, y: 100, w: 3 }]);
+  assert.ok(p.x > 30 && p.x < 70 && p.y > 20);
+});
+
+test("transport choice: belt short, train long and heavy, drone long and light", () => {
+  const ore = (r) => ({ Desc_OreIron_C: r });
+  assert.equal(transportOptions(data, 200, ore(480))[0].mode, "belt");
+  assert.equal(transportOptions(data, 3000, ore(1200))[0].mode, "train");
+  assert.equal(transportOptions(data, 3000, { Desc_Computer_C: 5 })[0].mode, "drone");
+  assert.equal(transportOptions(data, 300, { Desc_LiquidOil_C: 300 })[0].mode, "pipe");
+  const fluidLong = transportOptions(data, 4000, { Desc_LiquidOil_C: 600 });
+  assert.ok(!fluidLong.some((o) => o.mode === "drone" || o.mode === "truck"));
+});
+
+test("disabled tech is never chosen", () => {
+  const opts = transportOptions(data, 3000, { Desc_OreIron_C: 1200 }, { truck: false, train: false, drone: false });
+  assert.deepEqual(opts.map((o) => o.mode), ["belt"]);
+});
+
+test("full logistics plan on demo nodes", () => {
+  const plan = solvePlan(data, { targets: { Desc_ModularFrameHeavy_C: 5, Desc_Plastic_C: 30 }, recipes: defaultRecipeSet(data) });
+  const nodes = demoNodes();
+  const lg = planLogistics(data, plan, { nodes, autoSite: true, tech: { truck: true, train: true, drone: true } });
+  assert.ok(Number.isFinite(lg.site.x) && Number.isFinite(lg.site.y));
+  assert.deepEqual(lg.shortages, {});
+  assert.ok(lg.outposts.length >= 1);
+  assert.ok(lg.platform.floors.length >= 1);
+  assert.ok(lg.power.total > plan.power);
+  const best = bestSite(data, plan.raw, nodes);
+  assert.ok(Number.isFinite(best.x));
+});
+
+test("platform layout keeps every machine on a floor", () => {
+  const plan = solvePlan(data, { targets: { Desc_Computer_C: 10 }, recipes: defaultRecipeSet(data) });
+  const lay = layoutPlatform(data, plan);
+  const placed = lay.floors.flatMap((f) => f.rows).reduce((s, r) => s + r.machines.length, 0);
+  const needed = plan.steps.reduce((s, st) => s + st.count, 0);
+  assert.equal(placed, needed);
+  for (const f of lay.floors) for (const r of f.rows) assert.ok(r.y + r.h <= lay.side && r.x + r.w <= lay.side);
+});

@@ -1,0 +1,19 @@
+**[[Home]]**
+
+**Use it**
+- [[Getting Started]]
+- [[Map Overlay and Nodes]]
+- [[Importing Nodes]]
+- [[AI Advisor]]
+- [[FAQ]]
+
+**How it works**
+- [[Production Planner]]
+- [[Transport and Logistics]]
+- [[Platform Layout]]
+- [[Items and Machines]]
+- [[Formulas and Assumptions]]
+
+**Project**
+- [[Game Data]]
+- [[Development]]

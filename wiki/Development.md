@@ -1,0 +1,51 @@
+# Development
+
+## Run locally
+
+The site is static: plain HTML, CSS and ES modules, with no build step.
+
+```bash
+python3 -m http.server 8000
+```
+
+Open http://localhost:8000. Opening `index.html` directly from disk will not work, because browsers block loading the data file that way.
+
+## Tests
+
+```bash
+npm test
+```
+
+Node 20 or newer, no dependencies. The suites cover:
+
+- the simplex solver (optimal and infeasible cases)
+- machine rates, power, belts and extractors
+- known plans (60 Iron Plates = 3 constructors + 3 smelters + 90 ore)
+- fluids and byproducts
+- every producible item in every mode with every recipe set
+- node assignment, site finder, transport choice and platform layout
+
+## Structure
+
+| File | Purpose |
+|---|---|
+| `js/simplex.js` | Dense two-phase simplex with a Harris ratio test |
+| `js/planner.js` | LP model, machine rates, power, belts, extractors |
+| `js/logistics.js` | Node assignment, site finder, outposts, transport, platform layout |
+| `js/map.js` | Canvas map overlay and platform drawing |
+| `js/db.js` | Item and machine pages |
+| `js/ai.js` | Claude advisor |
+| `js/app.js` | UI state, persistence, import and export |
+| `js/vendor/anthropic-sdk.mjs` | Official Anthropic SDK bundled for browsers |
+
+State is saved in `localStorage`; the map background goes in IndexedDB. Share links encode the plan in the URL hash.
+
+## Deployment
+
+- `.github/workflows/pages.yml` runs the tests and publishes the site to GitHub Pages on every push to `main`.
+- `.github/workflows/wiki.yml` copies the `wiki/` folder to the GitHub wiki on every push that changes it.
+- `.github/workflows/test.yml` runs the tests on pull requests.
+
+## Contributing
+
+Open an issue or a pull request. Keep the app dependency-free in the browser, and add a test for any planner or logistics change.
