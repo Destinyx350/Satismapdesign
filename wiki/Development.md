@@ -52,7 +52,7 @@ State is saved in `localStorage`. Share links encode the plan in the URL hash.
 
 ## Deployment
 
-- `.github/workflows/pages.yml` runs the tests and publishes the site to GitHub Pages on every push to `main`.
+- `.github/workflows/pages.yml` runs the tests on every push to `main` and copies the site files to the `gh-pages` branch, which GitHub Pages serves (Settings → Pages → Source: Deploy from a branch, `gh-pages`).
 - `.github/workflows/wiki.yml` copies the `wiki/` folder to the GitHub wiki on every push that changes it.
 - `.github/workflows/test.yml` runs the tests on pull requests.
 
