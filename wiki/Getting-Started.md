@@ -12,7 +12,7 @@ You now get:
 - **Summary:** machine count, power, platform size, raw resources and the share of the world's supply, byproducts, and how many generators cover the power.
 - **Flow:** a diagram of the whole production chain. **Open large view** shows it full screen.
 - **Machines:** every recipe step with count, clock speed, inputs, outputs and power.
-- **Logistics:** each outpost's route, why that method was picked, and every alternative.
+- **Logistics:** each outpost's route with named stations, platforms, belts, pipes and pumps, numbered build steps, the factory's internal belts, and a full bill of materials; see [[Logistics Build Guide]].
 - **Platform:** each floor of the factory, row by row.
 - **AI advisor:** an optional review by Claude; see [[AI Advisor]].
 - **Nodes:** the node you clicked, with exclude and include, plus node counts per resource.
