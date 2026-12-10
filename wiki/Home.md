@@ -1,6 +1,6 @@
 # Satismapdesign wiki
 
-Satismapdesign plans a Satisfactory 1.0 factory from start to finish. You say what you want to make; it works out the recipes and machines, places the factory on your map, and plans how every resource gets there.
+Satismapdesign plans a Satisfactory 1.0 factory from start to finish. You say what you want to make; it works out the recipes and machines, picks real resource nodes on the in-game map, places the factory, and plans how every resource gets there.
 
 **Open the app:** https://destinyx350.github.io/Satismapdesign/
 
@@ -8,8 +8,8 @@ Satismapdesign plans a Satisfactory 1.0 factory from start to finish. You say wh
 
 - [[Getting Started]]: your first factory in five minutes
 - [[Production Planner]]: how recipes and machine counts are chosen
-- [[Map Overlay and Nodes]]: adding nodes, map backgrounds and coordinates
-- [[Importing Nodes]]: JSON and CSV formats
+- [[Map Overlay and Nodes]]: the real map, nodes, excluding nodes and coordinates
+- [[Importing Nodes]]: custom nodes in JSON and CSV
 - [[Transport and Logistics]]: belts, pipes, trucks, trains and drones
 - [[Platform Layout]]: how machines are arranged on floors
 - [[AI Advisor]]: what Claude does and how your API key is handled

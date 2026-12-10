@@ -24,6 +24,7 @@ Node 20 or newer, no dependencies. The suites cover:
 - fluids and byproducts
 - every producible item in every mode with every recipe set
 - node assignment, site finder, transport choice and platform layout
+- the real node set: counts, bounds, resource wells, multi-start site search, and a large plan
 
 ## Structure
 
@@ -35,10 +36,12 @@ Node 20 or newer, no dependencies. The suites cover:
 | `js/map.js` | Canvas map overlay and platform drawing |
 | `js/db.js` | Item and machine pages |
 | `js/ai.js` | Claude advisor |
+| `js/flow.js` | Production chain diagram |
+| `js/icons.js` | Item and building pictures, with drawn fallbacks |
 | `js/app.js` | UI state, persistence, import and export |
 | `js/vendor/anthropic-sdk.mjs` | Official Anthropic SDK bundled for browsers |
 
-State is saved in `localStorage`; the map background goes in IndexedDB. Share links encode the plan in the URL hash.
+State is saved in `localStorage`. Share links encode the plan in the URL hash.
 
 ## Deployment
 

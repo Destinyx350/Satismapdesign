@@ -66,3 +66,38 @@ test("platform layout keeps every machine on a floor", () => {
   assert.equal(placed, needed);
   for (const f of lay.floors) for (const r of f.rows) assert.ok(r.y + r.h <= lay.side && r.x + r.w <= lay.side);
 });
+
+const world = JSON.parse(readFileSync(new URL("../data/world-nodes.json", import.meta.url)));
+
+test("real world nodes: 1.0 node counts and coordinates inside the map", () => {
+  const miners = world.filter((n) => n.kind === "node");
+  assert.equal(miners.length, 459);
+  for (const n of world) {
+    assert.ok(n.x > -3247 && n.x < 4254 && n.y > -3750 && n.y < 3750, n.id);
+    assert.ok(data.resources[n.resource], n.resource);
+  }
+});
+
+test("resource well satellites use the Resource Well Extractor", () => {
+  const plan = solvePlan(data, { targets: { Desc_NitrogenGas_C: 200 }, recipes: defaultRecipeSet(data) });
+  const lg = planLogistics(data, plan, { nodes: world, autoSite: true });
+  assert.ok(lg.extraction.length > 0);
+  assert.ok(lg.extraction.every((e) => e.extractor === "Desc_FrackingExtractor_C"));
+});
+
+test("multi-start site search is no worse than the single centroid start", async () => {
+  const { haulCost, assignNodes } = await import("../js/logistics.js");
+  const plan = solvePlan(data, { targets: { Desc_Computer_C: 10, Desc_ModularFrameHeavy_C: 5 }, recipes: defaultRecipeSet(data) });
+  const many = bestSite(data, plan.raw, world);
+  const one = bestSite(data, plan.raw, world, { starts: 0.0001 });
+  const cost = (s) => { const a = assignNodes(data, plan.raw, world, s); return haulCost(a.extraction, a.shortages, s); };
+  assert.ok(cost(many) <= cost(one) + 1e-6);
+});
+
+test("a large late-game plan on the real map has no shortages and runs fast", () => {
+  const plan = solvePlan(data, { targets: { Desc_SpaceElevatorPart_9_C: 2, Desc_ModularFrameFused_C: 3 }, recipes: defaultRecipeSet(data) });
+  const t = Date.now();
+  const lg = planLogistics(data, plan, { nodes: world, autoSite: true });
+  assert.ok(Date.now() - t < 5000, `took ${Date.now() - t} ms`);
+  assert.deepEqual(lg.shortages, {});
+});

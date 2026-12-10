@@ -21,7 +21,7 @@ export function dist(a, b) {
 
 /** Capacity of one node at a given miner tier and max clock (belt/pipe-capped). */
 export function nodeCapacity(data, node, minerTier, maxClock, liquid) {
-  const ex = extractorFor(node.resource, minerTier);
+  const ex = extractorFor(node.resource, minerTier, node.kind);
   const purity = PURITY[node.purity] ?? 1;
   const raw = extractorRate(data, ex, purity, maxClock);
   return { extractor: ex, base: data.extractors[ex].rate * purity, cap: Math.min(raw, liquid ? 600 : 1200) };
@@ -35,7 +35,9 @@ export function assignNodes(data, needs, nodes, site, { minerTier = 3, maxClock 
     if (res === "Desc_Water_C") continue;
     let remaining = need;
     const liquid = data.items[res]?.liquid;
-    const candidates = nodes.filter((n) => n.resource === res).sort((a, b) => dist(a, site) - dist(b, site));
+    // Nearest first, with a small bonus for purer nodes (fewer miners to build).
+    const score = (n) => dist(n, site) + 200 / (PURITY[n.purity] ?? 1);
+    const candidates = nodes.filter((n) => n.resource === res).sort((a, b) => score(a) - score(b));
     for (const node of candidates) {
       if (remaining <= 1e-6) break;
       const { extractor, base, cap } = nodeCapacity(data, node, minerTier, maxClock, liquid);
@@ -71,48 +73,73 @@ export function geometricMedian(points, start) {
   return p;
 }
 
+/** Total haulage (rate x distance) of an assignment, plus a heavy penalty for shortages. */
+export function haulCost(extraction, shortages, site) {
+  let c = 0;
+  for (const e of extraction) c += e.rate * dist(e.node, site);
+  for (const v of Object.values(shortages)) c += v * 20000;
+  return c;
+}
+
 /**
  * Find the factory site that minimises total (rate x distance) haulage.
- * Alternates node assignment and geometric median a few times.
+ * Runs "assign nearest nodes, then move to their weighted geometric median"
+ * from many starting points and keeps the best result, so it does not get
+ * stuck next to one cluster when a better one exists elsewhere.
  */
 export function bestSite(data, needs, nodes, opts = {}) {
   const relevant = nodes.filter((n) => needs[n.resource] > 0);
   if (!relevant.length) return { x: 0, y: 0 };
-  let site = geometricMedian(relevant.map((n) => ({ x: n.x, y: n.y, w: 1 })));
-  for (let i = 0; i < 8; i++) {
-    const { extraction } = assignNodes(data, needs, nodes, site, opts);
-    if (!extraction.length) break;
-    const next = geometricMedian(extraction.map((e) => ({ x: e.node.x, y: e.node.y, w: e.rate })), site);
-    if (dist(next, site) < 1) { site = next; break; }
-    site = next;
+  const starts = [geometricMedian(relevant.map((n) => ({ x: n.x, y: n.y, w: 1 })))];
+  const stride = Math.max(1, Math.floor(relevant.length / (opts.starts ?? 36)));
+  for (let i = 0; i < relevant.length; i += stride) starts.push({ x: relevant[i].x, y: relevant[i].y });
+  let best = null;
+  for (const start of starts) {
+    let site = start;
+    for (let i = 0; i < 8; i++) {
+      const { extraction } = assignNodes(data, needs, nodes, site, opts);
+      if (!extraction.length) break;
+      const next = geometricMedian(extraction.map((e) => ({ x: e.node.x, y: e.node.y, w: e.rate })), site);
+      const moved = dist(next, site);
+      site = next;
+      if (moved < 1) break;
+    }
+    const { extraction, shortages } = assignNodes(data, needs, nodes, site, opts);
+    const cost = haulCost(extraction, shortages, site);
+    if (!best || cost < best.cost) best = { site, cost };
   }
-  return { x: Math.round(site.x), y: Math.round(site.y) };
+  const x = Math.min(WORLD.maxX, Math.max(WORLD.minX, best.site.x));
+  const y = Math.min(WORLD.maxY, Math.max(WORLD.minY, best.site.y));
+  return { x: Math.round(x), y: Math.round(y) };
 }
 
-/** Group extraction points within `radius` metres into outposts. */
-export function buildOutposts(extraction, radius = 250) {
-  const parent = extraction.map((_, i) => i);
-  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  for (let i = 0; i < extraction.length; i++)
-    for (let j = i + 1; j < extraction.length; j++)
-      if (dist(extraction[i].node, extraction[j].node) <= radius) parent[find(i)] = find(j);
-  const groups = new Map();
-  extraction.forEach((e, i) => {
-    const r = find(i);
-    if (!groups.has(r)) groups.set(r, []);
-    groups.get(r).push(e);
-  });
-  let n = 0;
-  return [...groups.values()].map((list) => {
+/**
+ * Group extraction points into compact outposts: each node joins the nearest
+ * outpost whose centre is within `radius` metres, otherwise it starts a new one.
+ * (Chaining by pairwise distance would merge whole regions on the real map.)
+ */
+export function buildOutposts(extraction, radius = 250, site = null) {
+  const order = site ? [...extraction].sort((a, b) => dist(a.node, site) - dist(b.node, site)) : extraction;
+  const groups = [];
+  for (const e of order) {
+    let best = null;
+    let bd = radius;
+    for (const g of groups) {
+      const d = dist(e.node, g);
+      if (d <= bd) { bd = d; best = g; }
+    }
+    if (!best) {
+      best = { x: e.node.x, y: e.node.y, list: [] };
+      groups.push(best);
+    }
+    best.list.push(e);
+    best.x = best.list.reduce((s, q) => s + q.node.x, 0) / best.list.length;
+    best.y = best.list.reduce((s, q) => s + q.node.y, 0) / best.list.length;
+  }
+  return groups.map((g, i) => {
     const items = {};
-    for (const e of list) items[e.resource] = (items[e.resource] || 0) + e.rate;
-    return {
-      id: `O${++n}`,
-      x: list.reduce((s, e) => s + e.node.x, 0) / list.length,
-      y: list.reduce((s, e) => s + e.node.y, 0) / list.length,
-      extraction: list,
-      items,
-    };
+    for (const e of g.list) items[e.resource] = (items[e.resource] || 0) + e.rate;
+    return { id: `O${i + 1}`, x: g.x, y: g.y, extraction: g.list, items };
   });
 }
 
@@ -261,7 +288,7 @@ export function planLogistics(data, plan, cfg) {
   const needs = { ...plan.raw };
   const site = cfg.site && !cfg.autoSite ? cfg.site : bestSite(data, needs, nodes, opts);
   const { extraction, shortages } = assignNodes(data, needs, nodes, site, opts);
-  const outposts = buildOutposts(extraction, cfg.outpostRadius ?? 250);
+  const outposts = buildOutposts(extraction, cfg.outpostRadius ?? 250, site);
 
   const routes = [];
   for (const o of outposts) {

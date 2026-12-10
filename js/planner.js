@@ -222,7 +222,8 @@ export function extractorRate(data, extractorId, purity = 1, clock = 1) {
 }
 
 /** Best extractor for a resource given the highest unlocked miner tier (1-3). */
-export function extractorFor(resource, minerTier = 3) {
+export function extractorFor(resource, minerTier = 3, kind = "node") {
+  if (kind === "well") return "Desc_FrackingExtractor_C";
   if (resource === "Desc_LiquidOil_C") return "Desc_OilPump_C";
   if (resource === "Desc_Water_C") return "Desc_WaterPump_C";
   if (resource === "Desc_NitrogenGas_C") return "Desc_FrackingExtractor_C";

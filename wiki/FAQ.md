@@ -1,10 +1,13 @@
 # FAQ
 
-**Why is the map blank? Where is the Satisfactory map?**
-The game's map art belongs to Coffee Stain Studios, so it is not included. Load a screenshot of your own in-game map in **Map data**; see [[Map Overlay and Nodes]].
+**Where do the map and item pictures come from?**
+They are game art owned by Coffee Stain Studios. They are not stored in this project: the site shows them straight from the community Satisfactory Wiki, which hosts them. If the wiki can't be reached, you see a sketched map and coloured badges instead.
 
-**Why don't the nodes match my world?**
-Nodes come from you: what you click, import or load as a demo. The demo nodes are made up. There is no built-in list of real node positions yet.
+**Are the node positions real?**
+Yes. All 459 resource nodes and the oil and nitrogen wells come from data extracted from the game (via the MIT-licensed satisfactory-logistics project).
+
+**I already use some nodes in my world.**
+Click each one on the map and choose **Exclude from plans** in the **Nodes** tab. The planner then picks other nodes.
 
 **Is the "AI" just the AI advisor?**
 No. The core planner is an optimiser (linear programming plus a geometric site search) that runs in your browser for free. The AI advisor is an optional extra layer where Claude reviews the plan, and it needs your own Anthropic API key.

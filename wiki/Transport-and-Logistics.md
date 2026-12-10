@@ -2,20 +2,22 @@
 
 ## Choosing nodes
 
-For each raw resource, nodes are taken nearest-first from the factory. Each node is run at the lowest clock that covers what is still needed, up to your max clock. A node never produces more than one belt or pipe can carry: 1,200/min on a Mk.6 belt, 600 m³/min on a Mk.2 pipe. Water comes from Water Extractors (120 m³/min each) placed at the nearest water and piped in.
+The planner uses every real resource node on the map except the ones you excluded. For each raw resource, nodes are taken nearest-first from the factory, with a small preference for purer nodes (fewer miners to build): a node's score is its distance plus 400 m if impure, 200 m if normal and 100 m if pure. Resource-well satellites use a Resource Well Extractor. Each node is run at the lowest clock that covers what is still needed, up to your max clock. A node never produces more than one belt or pipe can carry: 1,200/min on a Mk.6 belt, 600 m³/min on a Mk.2 pipe. Water comes from Water Extractors (120 m³/min each) placed at the nearest water and piped in.
 
 If your nodes cannot cover a resource, the Summary says how much is missing.
 
 ## Choosing the site
 
-When the planner places the factory, it repeats two steps until the site stops moving:
+When the planner places the factory, it starts from about 36 points spread over the relevant nodes. From each start it repeats two steps until the site stops moving:
 
 1. Assign the nearest nodes to the current site.
 2. Move the site to the **weighted geometric median** of the assigned nodes, weighted by how much each node sends. This is the point with the smallest total rate × distance.
 
+It keeps the site with the lowest total haulage. Trying many starts stops it settling next to one cluster when a better one exists elsewhere on the map.
+
 ## Outposts
 
-Used nodes within 250 m of each other are grouped into an outpost. Each outpost gets one route to the factory carrying all its resources. Outposts within 60 m of the factory belt straight in.
+Used nodes are grouped into outposts: working outwards from the factory, each node joins the nearest outpost whose centre is within 250 m, or starts a new one. Each outpost gets one route to the factory carrying all its resources. Outposts within 60 m of the factory belt straight in.
 
 ## How a transport method is picked
 

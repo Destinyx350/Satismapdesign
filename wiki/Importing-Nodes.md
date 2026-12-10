@@ -1,6 +1,6 @@
 # Importing nodes
 
-Open **Import nodes** (on the empty map or in **Map data**), paste a list, and press **Import**. Tick *Replace existing nodes* to start fresh; otherwise new nodes are added and demo nodes are removed.
+All real resource nodes are already on the map. Import is for **custom nodes**, for example from a modded world. Open the **Nodes** tab, press **Import**, paste a list, and press **Import** again. The new nodes are added to your custom nodes.
 
 ## CSV
 
@@ -45,4 +45,4 @@ Use a friendly name or the game's class name.
 
 Purity is `impure`, `normal` or `pure`. Coordinates are metres; values above 10,000 are treated as centimetres.
 
-**Export nodes** in **Map data** writes the same JSON format, so you can keep a node list per save file.
+**Export** in the **Nodes** tab writes your custom nodes in the same JSON format.

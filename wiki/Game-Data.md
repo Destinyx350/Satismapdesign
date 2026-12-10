@@ -24,3 +24,11 @@ It keeps recipes made in production machines, records each recipe's machine, inp
 2. Run `python3 scripts/build_data.py path/to/new.json`.
 3. Run `npm test`. The test suite solves every item in every mode, so broken data shows up quickly.
 4. Update the world limits in `build_data.py` if the game changed them.
+
+## Resource nodes
+
+`data/world-nodes.json` lists every vanilla resource node (459) and the oil and nitrogen resource-well satellites (63), in metres. It is built by `scripts/build_nodes.py` from `third_party/rockfactory-world-resource-nodes.json`, which comes from [rockfactory/satisfactory-logistics](https://github.com/rockfactory/satisfactory-logistics) (MIT, extracted from the game's level data). Water wells and geysers are left out.
+
+## Pictures
+
+`data/images.json` maps each item and building to its picture on the Satisfactory Wiki, plus the wiki's 5000 × 5000 in-game map. It holds **URLs only**: the pictures are game art owned by Coffee Stain Studios and are loaded from the wiki when you use the site. `scripts/build_images.py` rebuilds the list through the wiki's API. Two have no picture on the wiki (Converter and SAM Fluctuator) and use a drawn badge.
