@@ -5,6 +5,7 @@
 import { nodeCapacity, buildOutposts, geometricMedian, dist, TRANSPORT, WORLD } from "./logistics.js";
 import { MAX_CLOCK } from "./planner.js";
 import { shortName } from "./buildplan.js";
+import { designRail } from "./rail.js";
 
 export const WORLD_CENTRE = { x: Math.round((WORLD.minX + WORLD.maxX) / 2), y: Math.round((WORLD.minY + WORLD.maxY) / 2) };
 const RAIL_TERRAIN = 1.2;
@@ -148,7 +149,10 @@ export function planWorldMining(data, nodes, opts = {}) {
     }
   }
 
-  // 7. Totals.
+  // 7. Rail design: interchanges, signals, extra track pairs, waiting bays.
+  const rail = designRail(pts, parent, RAIL_TERRAIN);
+
+  // 8. Totals.
   const resources = {};
   for (const e of extraction) resources[e.resource] = (resources[e.resource] || 0) + e.rate;
   const hubStations = railOutposts.length;
@@ -158,7 +162,7 @@ export function planWorldMining(data, nodes, opts = {}) {
     hubName: prefix,
     extraction,
     outposts,
-    network: { edges, trackLength, doubleTrack: trackLength * 2 },
+    network: { edges: rail.edges, junctions: rail.junctions, rail: rail.totals, trackLength, doubleTrack: rail.totals.track },
     resources,
     counts: {
       nodes: extraction.length,

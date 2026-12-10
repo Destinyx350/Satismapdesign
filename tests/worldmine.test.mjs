@@ -83,3 +83,41 @@ test("node selection: resources, purity, skipped and picked nodes", async () => 
   assert.equal(small.counts.nodes, 2);
   assert.throws(() => planWorldMining(data, [], {}), /No nodes selected/);
 });
+
+test("rail design: signals, interchanges, extra tracks for busy lines", async () => {
+  const { designRail, trackCapacity, junctionKind, routeRail, RAIL } = await import("../js/rail.js");
+  const w = planWorldMining(data, nodes, {});
+  const net = w.network;
+  assert.equal(net.junctions.length, w.counts.trainOutposts + 1);
+  for (const e of net.edges) {
+    assert.ok(e.tracks >= 1 && e.blocks >= 1);
+    assert.ok(e.use <= RAIL.maxUse + 1e-9, `edge use ${e.use}`);
+    assert.ok(e.blockLength >= e.trainLength, "a whole train fits in a block");
+  }
+  // the trunk next to the hub is the busiest: it needs more than one track pair
+  assert.ok(net.rail.extraPairs > 0);
+  assert.ok(net.rail.pathSignals > 0 && net.rail.blockSignals > net.rail.pathSignals);
+  assert.ok(net.doubleTrack >= net.trackLength * 2);
+  // junction shapes
+  assert.equal(junctionKind(1), "end");
+  assert.equal(junctionKind(3), "T");
+  assert.equal(junctionKind(4), "cross");
+  assert.equal(junctionKind(6), "roundabout");
+  assert.ok(net.junctions.some((j) => j.kind === "T"));
+  assert.equal(net.junctions[0].kind, "yard");
+  // every connection joins existing legs and track pairs
+  for (const j of net.junctions) for (const c of j.conn) {
+    assert.ok(c.from !== c.to && j.legInfo[c.from] && j.legInfo[c.to]);
+    assert.ok(c.fromPair < j.legInfo[c.from].pairs && c.toPair < j.legInfo[c.to].pairs);
+  }
+  // capacity falls as blocks get longer
+  assert.ok(trackCapacity(200, 100).perHour > trackCapacity(800, 100).perHour);
+  // a busy station gets waiting bays
+  const busy = w.outposts.find((o) => o.mode === "train" && o.trains > 1);
+  if (busy) assert.ok(net.junctions.find((j) => j.id === busy.id).station.bays > 0);
+  // point-to-point: one train needs no signals, two need double track and signals
+  assert.equal(routeRail(2000, 1, 4).blockSignals, 0);
+  const two = routeRail(2000, 2, 4);
+  assert.equal(two.tracks, 1);
+  assert.ok(two.blockSignals > 4 && two.track > 4000);
+});

@@ -123,3 +123,13 @@ test("fluid trucks carry oil when trains are off (game 1.2)", () => {
     assert.ok(qty(g, "Fluid Truck") > 0 && qty(g, "Fluid Truck Station") >= 2);
   }
 });
+
+test("train routes: one train single track, several trains double track with signals", async () => {
+  const { guide } = guideFor({ Desc_ModularFrameHeavy_C: 60 }, { all: "train" });
+  const trains = guide.routes.filter((r) => r.mode === "train" && !r.onSite);
+  assert.ok(trains.length);
+  for (const r of trains) {
+    if (r.rail.tracks) assert.ok(r.parts.list().some((p) => p.name === "Block Signal"));
+    else assert.ok(!r.parts.list().some((p) => p.name === "Block Signal"));
+  }
+});

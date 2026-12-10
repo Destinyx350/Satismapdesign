@@ -27,6 +27,10 @@ Each route card in **Routes** shows, besides its names, steps and parts:
 
 **Materials** adds the parts to craft for the whole bill. Belts and pipes are counted at about 0.5 parts a metre and railway at one Steel Pipe and one Steel Beam per 12 m (the wiki's figures), so these are estimates.
 
+## Trains and signals
+
+A train route with **one train** gets a single track and no signals: the train has a locomotive at each end and simply drives back and forth. With **several trains** the route gets **double track** (trains keep right), a **block signal** at least every train length on both tracks, and at each station a crossover with a **path signal** on the arriving track and a block signal on the leaving track. The signals are in the route's parts list.
+
 ## Fluid trucks (game 1.2)
 
 Trucks now carry fluids too: a **Fluid Truck** holds 3,200 m³ and loads and unloads at **Fluid Truck Stations**. A truck route with fluids gets a Fluid Truck Station pair per fluid, the Fluid Trucks it needs (one round trip of flow plus 10%), and an Industrial Fluid Buffer at the factory.

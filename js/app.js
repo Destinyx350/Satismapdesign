@@ -10,6 +10,8 @@ import { buildContext, askClaude, AI_MODEL } from "./ai.js";
 import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } from "./icons.js";
 import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
+import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
+import { RAIL } from "./rail.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -506,7 +508,8 @@ function renderWorld() {
       <tr><td>Miners and extractors</td><td class="num">${c.nodes}</td></tr>
     </tbody></table>
     ${worldCostHtml(w)}
-    <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route, laid as double track so trains pass both ways). Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns.</p>
+    ${w.network.rail ? railSectionHtml(w) : ""}
+    <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route), laid as double track so trains pass both ways, with more track pairs where one pair can't carry the traffic. Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns, with waiting bays in front of the station.</p>
     <h3>Station blueprints</h3>
     ${T ? (variants.length ? `<p class="hint-text" style="margin-top:0">${variants.length} different station layouts cover all ${c.trainStations} stations. Each has the Train Station, its platforms (set to Load or Unload) with their track, and an Industrial Storage Container belted to every freight platform.</p>
       <p><button class="btn accent small" id="w-bp-all">Download all ${variants.length} station blueprints</button></p>
@@ -523,6 +526,26 @@ function renderWorld() {
   $("#w-bp-all")?.addEventListener("click", (e) => downloadStations(e.target));
   if (!$("#sub-world").hidden) drawWorldCanvases();
 }
+function railSectionHtml(w) {
+  const r = w.network.rail;
+  const k = r.kinds;
+  return `<h3>Rail network</h3>
+    <div class="kpis kpis4 small">
+      <div class="kpi"><b>${(r.track / 1000).toFixed(1)} km</b><small>track in all</small></div>
+      <div class="kpi"><b>${r.pathSignals}</b><small>path signals (P)</small></div>
+      <div class="kpi"><b>${r.blockSignals}</b><small>block signals (B)</small></div>
+      <div class="kpi"><b>${Math.round(r.busiest * 100)}%</b><small>busiest track used</small></div>
+    </div>
+    <table class="wtable"><tbody>
+      <tr><td>T junctions</td><td class="num">${k.T || 0}</td></tr>
+      <tr><td>Four-way interchanges</td><td class="num">${k.cross || 0}</td></tr>
+      <tr><td>Roundabouts (5 or more ways)</td><td class="num">${k.roundabout || 0}</td></tr>
+      <tr><td>Extra track pairs on busy stretches</td><td class="num">${r.extraPairs}</td></tr>
+      <tr><td>Waiting bays in front of stations</td><td class="num">${r.bays}</td></tr>
+    </tbody></table>
+    <p class="hint-text">Click a junction or a stretch of rail on the map for its layout, signals and traffic. Path signals (P) stand where trains enter a junction, block signals (B) where they leave it and along the line, at least one train length apart, so many trains can share the network without crashing or locking up.</p>`;
+}
+
 /** Buildings and parts to craft for a world mining plan. */
 function worldBill(w) {
   const c = w.counts;
@@ -540,8 +563,8 @@ function worldBill(w) {
   add("Electric Locomotive", c.locomotives);
   add("Freight Car", c.freightCars + c.fluidCars);
   add("Railway", Math.round(w.network.doubleTrack), "m");
-  add("Path Signal", w.network.edges.length * 4);
-  add("Block Signal", Math.round(w.network.doubleTrack / 400));
+  add("Path Signal", w.network.rail?.pathSignals || 0);
+  add("Block Signal", w.network.rail?.blockSignals || 0);
   add("Drone Port", c.dronePorts);
   add("Drone", c.drones);
   return bill;
@@ -550,7 +573,7 @@ function worldCostHtml(w) {
   const bill = worldBill(w);
   return `<details class="costfold"><summary>Everything to build, and the parts to craft</summary>
     <table class="bill"><tbody>${billRows(bill)}</tbody></table>
-    <p class="fine">Signals: a path signal pair at both ends of every rail junction and a block signal about every 400 m of track (estimate).</p>
+    <p class="fine">Signals from the rail design: a path signal on every track entering a junction or waiting bay, a block signal on every track leaving one and at every block boundary along the line.</p>
     ${costHtml(bill)}</details>`;
 }
 
@@ -1386,11 +1409,75 @@ function fillTip(tip, hit) {
       Object.entries(o.items).map(([i, v]) => `${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(shortName2(i))}`).join(", "),
       `${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}, ${((o.mode === "train" ? o.railPath : o.direct) / 1000).toFixed(1)} km`, "Click for the outpost");
   } else if (hit.type === "rail") {
-    const info = railInfo(hit.key);
-    t(icon("bld:Railway", 30), `Railway, ${fmt(hit.data.length)} m`, `${info.trains} train${info.trains === 1 ? "" : "s"} use it, to ${info.outposts.length} outpost${info.outposts.length === 1 ? "" : "s"}`, "Click for details");
+    const e = hit.data;
+    t(icon("bld:Railway", 30), `Railway, ${fmt(e.length)} m`, `${e.tracks > 1 ? `${e.tracks} track pairs` : "Double track"}, ${Math.round(e.trainsPerHour)} trains an hour each way`, `${Math.round(e.use * 100)}% of its capacity`, "Click for signals and details");
+  } else if (hit.type === "junction") {
+    const j = hit.data;
+    t(icon("bld:Path Signal", 30), `${junctionName(j)}${j.id === "hub" ? ` at ${esc(worldPlan.hubName)}` : ` at outpost ${esc(j.id)}`}`, `${j.legs} ways, ${j.pathSignals} path and ${j.blockSignals} block signals`, "Click for the layout");
   } else if (hit.type === "hub") {
     t(icon("bld:Train Station", 30), esc(worldPlan.hubName), `${worldPlan.counts.hubStations} train stations, ${worldPlan.counts.dronePorts / 2} drone ports`, "Click for the hub");
   }
+}
+
+function junctionName(j) {
+  return { T: "T junction", cross: "Four-way interchange", roundabout: "Roundabout", end: "Station entry", split: "Branch junction", yard: "Hub yard" }[j.kind] || "Junction";
+}
+
+/** How to build a junction, in order. */
+function junctionSteps(j) {
+  const steps = [];
+  if (j.kind === "roundabout") {
+    steps.push(`Lay a one-way ring of about ${Math.round(RAIL.junctionRadius * 0.6 * 2)} m across; trains go round it anticlockwise (keeping right).`);
+    steps.push(`Join each of the ${j.legs} lines to the ring: the arriving track merges into the ring, the leaving track splits off just before it.`);
+    steps.push("Put a path signal (P) on every track just before it joins the ring, and a block signal (B) on every track just after it leaves.");
+  } else if (j.kind === "yard") {
+    steps.push(`Every line runs straight into the hub yard: ${j.station.stations} train stations side by side, one per outpost, each with its own track off the line that serves it.`);
+    steps.push("Path signal (P) on every arriving track at the yard edge, block signal (B) on every leaving track. Trains from different lines never cross each other.");
+  } else if (j.kind === "split") {
+    steps.push(`The line towards the hub has ${j.legInfo[0].pairs} track pairs. Each pair carries on to one branch (straight through, no crossing), and the outermost pair also serves this outpost's station.`);
+    steps.push("Path signal (P) on every arriving track where it splits or merges, block signal (B) on every leaving track.");
+  } else if (j.kind === "end") {
+    steps.push("Bring both tracks of the double track together into the station track with a crossover (two curves).");
+    steps.push("Path signal (P) on the arriving track before the crossover; block signal (B) on the leaving track after it.");
+  } else {
+    steps.push(`Lay the ${j.legs} lines up to the junction as double track, trains keeping right.`);
+    steps.push(`Connect every arriving track to every other leaving track with a curve (${j.legs * (j.legs - 1)} curves), as in the picture. Where curves cross, they cross flat.`);
+    steps.push("Put a path signal (P) on every arriving track at the edge of the junction and a block signal (B) on every leaving track. The whole junction is one green block: a train enters only when its own path through is clear, so trains on other paths keep moving.");
+  }
+  if (j.station.bays) steps.push(`In front of the station, build ${j.station.bays} waiting bay${j.station.bays > 1 ? "s" : ""}: parallel tracks as long as a train, each entered through a path signal and left through a block signal, so a train waiting for the platform doesn't block the main line.`);
+  else if (!j.station.hub) steps.push("One train serves this station, so it needs no waiting bay.");
+  steps.push("Block signals on the open line: one at least every train length (see each rail segment), so the next train can follow as soon as the one ahead has left the block.");
+  return steps;
+}
+
+/** The junction's layout, drawn large with the same style as the map. */
+function drawJunctionDiagram(canvas, j) {
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth || 300, H = canvas.clientHeight || 230;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#11161b"; ctx.fillRect(0, 0, W, H);
+  const net = worldPlan.network;
+  const C = { x: W / 2, y: H / 2 };
+  const info = j.legInfo;
+  const others = info.filter((l) => l.edge != null).map((l) => { const e = net.edges[l.edge]; return e.from === j.point ? e.b : e.a; }).map((p) => ({ x: C.x + (p.x - j.at.x), y: C.y + (p.y - j.at.y) }));
+  const dirs = legDirections(C, others);
+  let n = 0;
+  const legs = info.map((l) => ({ u: l.edge != null ? dirs.legs[n++] : dirs.station, pairs: l.pairs, role: l.role }));
+  const maxPairs = Math.max(...legs.map((l) => l.pairs));
+  const S = railScale(maxPairs > 3 ? 0.32 : 0.55);
+  const R = Math.min(W, H) * (j.kind === "yard" ? 0.3 : 0.24);
+  for (const [i, leg] of legs.entries()) {
+    if (leg.role === "station" || leg.role === "yard") continue;
+    const end = { x: C.x + leg.u.x * Math.max(W, H), y: C.y + leg.u.y * Math.max(W, H) };
+    drawLine(ctx, C, end, { ra: R, rb: 0, pairs: leg.pairs, blocks: 3, key: `d${j.point}:${i}` }, S);
+  }
+  if (j.kind !== "yard") drawRailStation(ctx, C, legs[legs.length - 1], R, S, { length: 120, platforms: Math.min(6, j.station.platforms || 3), bays: j.station.bays || 0 });
+  drawJunction(ctx, C, legs, R, S, { conn: j.conn, kind: j.kind, stations: j.station.stations });
+  ctx.fillStyle = "rgba(232,236,240,.8)"; ctx.font = "600 11px Barlow, sans-serif";
+  if (j.kind !== "yard") ctx.fillText("station", C.x + legs[legs.length - 1].u.x * (R + 70) - 16, C.y + legs[legs.length - 1].u.y * (R + 70) + 18);
 }
 
 function stationBuilding(mode) {
@@ -1431,6 +1518,7 @@ function popupAnchor(hit, w) {
   if (hit.type === "node") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "factory") return state.site;
   if (hit.type === "hub") return worldPlan.hub;
+  if (hit.type === "junction") return hit.data.at;
   if (hit.type === "woutpost") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "route") { const r = lg.routes.find((x) => x.from === hit.key); return r ? r.fromXY : w; }
   return { x: w.x, y: w.y };
@@ -1537,19 +1625,30 @@ function renderPopup() {
     if (train && T) act("outpost-bp", "Station blueprints", "accent");
     act("outpost-list", "Show in list", "ghost");
   } else if (h.type === "rail") {
-    const info = railInfo(h.key);
     const e = h.data;
-    const busy = info.tripsPerHour;
-    html = `<header class="phead">${icon("bld:Railway", 44, { eager: true })}<div><h4>Railway</h4><p>Double track, part of the main line</p></div></header>
+    html = `<header class="phead">${icon("bld:Railway", 44, { eager: true })}<div><h4>Railway</h4><p>${e.tracks > 1 ? `${e.tracks} track pairs side by side` : "Double track"}, trains keep right</p></div></header>
       ${statRow([
-        ["Length", `${fmt(e.length)} m (${fmt(e.length * 2)} m of track)`],
-        ["Leads to", info.outposts.map((o) => esc(o.id)).join(", ")],
-        ["Traffic", `${info.trains} train${info.trains === 1 ? "" : "s"}, about ${Math.round(busy)} passes an hour each way`],
-        ["Carries", `${fmt(info.perMin)} items and m³ a minute`],
-        ["Signals", busy > 40 ? `Busy: block signals every ${Math.max(150, Math.round(e.length / Math.ceil(busy / 20) / 50) * 50)} m and path signals at every junction.` : "Path signals at junctions; one block signal every 400 m is plenty."],
+        ["Length", `${fmt(e.length)} m of route, ${fmt(e.length * 2 * e.tracks)} m of track`],
+        ["Leads to", e.outposts.map(esc).join(", ")],
+        ["Traffic", `${Math.round(e.trainsPerHour)} trains an hour each way, longest ${Math.round(e.trainLength)} m`],
+        ["Blocks", `${e.blocks} per track, about ${fmt(e.length / e.blocks)} m each (at least ${e.blockLength} m so a whole train fits)`],
+        ["Signals", `${e.blockSignals} block signals on this stretch`],
+        ["Capacity", `a train every ${Math.round(e.headway)} s per track: ${Math.round(e.capacity)} an hour, ${Math.round(e.use * 100)}% used`],
       ])}
-      ${galleryHtml("bld:Railway", { max: 4, title: "Railway tips from the wiki" })}`;
+      <p class="hint-text">${e.tracks > 1 ? `One track pair can't carry ${Math.round(e.trainsPerHour)} trains an hour, so this stretch gets ${e.tracks} pairs. Split the traffic at the junctions: give each pair its own outposts.` : "Block signals split the line so several trains can follow each other safely: a train only enters a block when it is empty."}</p>`;
     act("zoom-rail", "Zoom to segment", "ghost");
+  } else if (h.type === "junction") {
+    const j = h.data;
+    html = `<header class="phead">${icon("bld:Path Signal", 44, { eager: true })}<div><h4>${junctionName(j)}</h4><p>${j.id === "hub" ? `At ${esc(worldPlan.hubName)}` : `At outpost ${esc(j.id)}`}, ${j.legs} ways</p></div></header>
+      <canvas class="jdiagram" width="300" height="230" aria-label="Track layout of this junction"></canvas>
+      <p class="jlegend"><span class="sigdot p">P</span> path signal <span class="sigdot b">B</span> block signal <i class="jg"></i> junction block</p>
+      ${statRow([
+        ["Signals", `${j.pathSignals} path, ${j.blockSignals} block`],
+        ["Track", `about ${fmt(j.track)} m inside the junction`],
+        j.station.bays ? ["Waiting bays", `${j.station.bays}, so ${j.station.trains} trains can queue off the main line`] : null,
+      ].filter(Boolean))}
+      <ol class="build-steps small">${junctionSteps(j).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    act("zoom-here", "Zoom in", "ghost");
   } else if (h.type === "hub") {
     const w = worldPlan;
     const res = Object.entries(w.resources).sort(([, a], [, b]) => b - a);
@@ -1562,6 +1661,7 @@ function renderPopup() {
   }
   el.innerHTML = `<button class="pclose" data-pa="close" aria-label="Close">×</button>${html}<div class="pactions">${actions.join("")}</div><p class="copy-msg" id="pop-msg" role="status"></p>`;
   el.hidden = false;
+  if (h.type === "junction") drawJunctionDiagram(el.querySelector(".jdiagram"), h.data);
   placePopup();
   el.querySelectorAll("[data-pa]").forEach((b) => b.addEventListener("click", () => popupAction(b.dataset.pa, b)));
   el.querySelectorAll("[data-pmode]").forEach((b) => b.addEventListener("click", () => {
@@ -1761,7 +1861,8 @@ function updateMap() {
 function renderLegend() {
   $("#legend").innerHTML =
     Object.entries(MODE_COLORS).map(([m, c]) => `<span><i style="border-color:${c}"></i>${modeName(m)}</span>`).join("") +
-    `<span><i style="border-color:#ffb547;border-top-width:9px"></i>Factory</span>`;
+    `<span><i style="border-color:#ffb547;border-top-width:9px"></i>Factory</span>` +
+    `<span><b class="sigdot p">P</b>Path signal</span><span><b class="sigdot b">B</b>Block signal</span><span><i style="border-color:#3ddc47;border-top-width:6px"></i>Junction</span>`;
 }
 
 function renderChips() {

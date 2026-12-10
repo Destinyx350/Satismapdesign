@@ -55,7 +55,18 @@ Nodes are grouped into outposts (within 350 m of an outpost centre). Then for ea
 
 ## The rail network
 
-Train outposts connect to the hub through a **minimum spanning tree**: the shortest set of track that reaches every train outpost. Each outpost's trains follow the tree to the hub. Track length is the tree length × 1.2 for terrain, and it is laid as **double track** so trains pass both ways.
+Train outposts connect to the hub through a **minimum spanning tree**: the shortest set of track that reaches every train outpost. Each outpost's trains follow the tree to the hub. Route length is the tree length × 1.2 for terrain.
+
+The network is designed the way rail guides build it (code in `js/rail.js`):
+
+- **Double track, trains keep right.** Each track runs one way only, so trains never meet head on.
+- **Blocks and block signals (B).** Every stretch is cut into blocks at least one train length long (and at least 200 m). A block signal stands at each boundary, on both tracks. A train only enters an empty block, so several trains can follow each other safely.
+- **Capacity and extra tracks.** For every stretch the planner adds up the trains that pass it (each outpost beyond it: trains × trips an hour). One track carries a train every *(block length + train length) ÷ 25 m/s + 10 s*. Where one pair of tracks would be more than 70% full, it lays **more track pairs** side by side. At each junction, each pair carries straight on to one branch, so traffic splits without crossing.
+- **Junctions.** Where a line splits there is a junction with a **path signal (P)** on every track that enters it and a block signal on every track that leaves it. The whole junction is one block. A path signal lets a train in only when its own path through is clear, so trains on other paths keep moving. Three ways make a **T junction**, four a **four-way interchange** (every way in connects to every other way out), and five or more a one-way **roundabout**. Busy lines with several track pairs get a **branch junction** instead.
+- **Stations and waiting bays.** Each outpost's station sits on its own track off the line, joined by a crossover. If more than one train serves it, it gets **waiting bays** (one per extra train, up to 4) so a waiting train doesn't block the main line.
+- **The hub yard.** Every line runs straight into the hub yard of stations, one per outpost, so trains from different lines never cross.
+
+The World tab shows the totals: track, path and block signals, junction types, extra track pairs and waiting bays. On the map every track is drawn as a coloured band, each signal block in its own colour and junctions in green, with P and B signs and moving trains (loaded trains orange, empty ones grey). Click a junction for a drawing of its layout and the steps to build it, or a stretch of rail for its traffic, blocks and capacity.
 
 ## Trains and stations
 

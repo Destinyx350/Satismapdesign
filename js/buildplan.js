@@ -2,6 +2,7 @@
 // containers, belts, pipes, pumps, vehicles and step-by-step build notes.
 import { beltFor, BELTS, PIPES } from "./planner.js";
 import { TRANSPORT, PURITY, dist } from "./logistics.js";
+import { routeRail } from "./rail.js";
 
 // Satisfactory 1.2 logistics numbers.
 export const LOGI = {
@@ -182,7 +183,11 @@ export function buildGuide(data, plan, lg, cfg = {}) {
       part("Fluid Freight Platform", fluidCars * 2);
       part("Freight Car", freight + fluidCars, "", fluidCars ? `${fluidCars} of them carry fluid` : "");
       part("Electric Locomotive", locos * 2, "", "one at each end, so no turnaround loops");
-      part("Railway", Math.round(distance * LOGI.railTerrain), "m", "single track");
+      const rail = routeRail(distance, locos, Math.ceil(platforms.length / locos), LOGI.railTerrain);
+      g.rail = rail;
+      part("Railway", Math.round(rail.track), "m", rail.tracks ? "double track" : "single track");
+      part("Block Signal", rail.blockSignals);
+      part("Path Signal", rail.pathSignals);
       g.platforms = platforms;
       g.steps.push(`At ${o.id}, build a Train Station named "${loadName}". Behind it, in this order: ${platforms.map((p, i) => `platform ${i + 1} ${p.fluid ? "Fluid Freight Platform" : "Freight Platform"} for ${item(p.res).name}`).join(", ")}. Set every platform to Load.`);
       for (const [i, p] of platforms.entries()) {
@@ -190,7 +195,12 @@ export function buildGuide(data, plan, lg, cfg = {}) {
         part(p.fluid ? `Pipeline ${t.tier}` : `Conveyor Belt ${t.tier}`, 40 * t.lines, "m", "outpost to platform");
         g.steps.push(`Feed platform ${i + 1} (${item(p.res).name}) with ${t.lines}× ${p.fluid ? "Pipeline" : "Conveyor Belt"} ${t.tier} carrying ${fmtN(p.rate)}${p.fluid ? " m³" : ""}/min.`);
       }
-      g.steps.push(`Lay about ${fmtN(distance * LOGI.railTerrain)} m of Railway from "${loadName}" to the factory. One track is enough: put a locomotive at each end of the train, facing opposite ways.`);
+      if (rail.tracks) {
+        g.steps.push(`${locos} trains share this route, so lay double track: about ${fmtN(rail.length)} m each way (${fmtN(rail.track)} m of Railway in all), trains keeping right. Put a locomotive at each end of every train.`);
+        g.steps.push(`Signals: a block signal every ${fmtN(rail.blockLength)} m on both tracks (${rail.blockSignals - 4} along the line), so the next train can follow once the one ahead has left the block. At each station, join the two tracks to the platform track with a crossover: a path signal (P) on the arriving track before it and a block signal (B) on the leaving track after it.`);
+      } else {
+        g.steps.push(`Lay about ${fmtN(distance * LOGI.railTerrain)} m of Railway from "${loadName}" to the factory. One train runs here, so one track is enough and it needs no signals: put a locomotive at each end of the train, facing opposite ways.`);
+      }
       g.steps.push(`At ${HQ}, build a Train Station named "${unloadName}" with the same ${platforms.length} platform${platforms.length > 1 ? "s" : ""} in the same order, all set to Unload.`);
       for (const [i, p] of platforms.entries()) {
         const bufName = `${HQ} ${shortName(data, p.res)} Buffer`;
@@ -455,7 +465,7 @@ function buildFactory(data, plan, lg, bill) {
 }
 
 const ORDER = ["Train Station", "Freight Platform", "Fluid Freight Platform", "Electric Locomotive", "Freight Car", "Railway",
-  "Truck Station", "Truck", "Fluid Truck Station", "Fluid Truck", "Foundation 4m (FICSIT)", "Drone Port", "Drone", "Industrial Storage Container", "Storage Container",
+  "Block Signal", "Path Signal", "Truck Station", "Truck", "Fluid Truck Station", "Fluid Truck", "Foundation 4m (FICSIT)", "Drone Port", "Drone", "Industrial Storage Container", "Storage Container",
   "Industrial Fluid Buffer", "Fluid Buffer", ...BELTS.map((b) => `Conveyor Belt ${b.name}`), "Conveyor Splitter", "Conveyor Merger",
   "Conveyor Lift Mk.1", "Conveyor Pole", ...PIPES.map((p) => `Pipeline ${p.name}`), "Pipeline Pump Mk.1", "Pipeline Pump Mk.2",
   "Valve", "Pipeline Support"];

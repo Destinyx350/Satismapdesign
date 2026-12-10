@@ -27,7 +27,8 @@ Everything on the map can be clicked. **Hover** anything for a one-line summary;
 | A station | Its name, type and platforms, in-game screenshots | Copy the name, open the route |
 | The factory | Machines by type, size, floors, power | Blueprints, machines, move the factory |
 | A world outpost | Items, nodes by purity, rail length or flight, trains and cars or drones, platforms, miner power, all its names | Skip the whole outpost, download its station blueprints, show it in the list |
-| A rail segment | Length, which outposts it leads to, trains and passes an hour, signal advice | Zoom to it |
+| A rail segment | Length, track pairs, which outposts it leads to, trains an hour, blocks and block signals, capacity used | Zoom to it |
+| A rail junction | Its type (T junction, four-way interchange, roundabout, branch junction, hub yard), a drawing of its tracks and signals, waiting bays, build steps | Zoom in |
 | The hub | Everything arriving, stations, platforms, drone ports | All station blueprints, move the hub |
 
 Tools at the top of the map:

@@ -2,6 +2,8 @@
 // and transport routes.
 import { WORLD, PURITY } from "./logistics.js";
 import { canvasIcon } from "./icons.js";
+import { railScale, drawLine, drawTrains, drawJunction, drawStation, junctionRadius, legDirections, signal } from "./railview.js";
+import { trainLength } from "./rail.js";
 
 export const RESOURCE_COLORS = {
   Desc_OreIron_C: "#b7c2d0",
@@ -564,6 +566,25 @@ export class MapView {
       const pts = mode === "drone" ? curvePoints(a, b, 0.2, 24) : [a, b];
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      if (mode === "train" && q >= 1) {
+        // a real railway: one train runs on a single track; several need double track and signals
+        const trains = r.options.find((o) => o.mode === "train")?.units || 1;
+        const S = railScale(this.view.scale);
+        if (hot) strokePath(ctx, pts, "rgba(255,255,255,.3)", S.ds * 2 + 16);
+        const half = this.factoryShape().side * this.view.scale / 2;
+        const lanes = drawLine(ctx, a, b, { ra: 16, rb: Math.max(16, half), pairs: 1, single: trains <= 1, blocks: trains > 1 ? Math.max(2, Math.floor(r.distance * 1.2 / 250)) : 1, key: r.from }, S);
+        if (trains > 1 && S.detail >= 1) {
+          const u = { x: (b.x - a.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1), y: (b.y - a.y) / (Math.hypot(b.x - a.x, b.y - a.y) || 1) };
+          for (const [p, k] of [[{ x: a.x + u.x * 22 - u.y * (S.ds + 6), y: a.y + u.y * 22 + u.x * (S.ds + 6) }, "B"], [{ x: a.x + u.x * 22 + u.y * (S.ds + 6), y: a.y + u.y * 22 - u.x * (S.ds + 6) }, "P"]]) signal(ctx, p, k, S);
+        }
+        if (this.animating()) drawTrains(ctx, lanes, { tph: trains * 3600 / ((2 * r.distance) / 25 + 60), trainLen: 100, loadedTowards: "B" }, S, this.t);
+        this.addHit("route", r.from, r, { line: pts, w: 10 }, 1);
+        if (this.opts.labels && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
+          const total = Object.values(r.items).reduce((s, v) => s + v, 0);
+          this.label(`${r.from}: Train${trains > 1 ? ` ×${trains}, double track` : ""}, ${fmt(total)}/min, ${(r.distance / 1000).toFixed(1)} km`, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", hot ? "rgba(40,48,58,.98)" : "rgba(20,24,30,.9)", col, true);
+        }
+        return;
+      }
       if (hot) strokePath(ctx, pts, "rgba(255,255,255,.35)", (mode === "train" ? 10 : 7) + 10);
       strokePath(ctx, pts, "rgba(15,20,24,.75)", mode === "train" ? 10 : 7, mode === "drone" ? [2, 8] : mode === "truck" ? [14, 8] : []);
       strokePath(ctx, pts, col, mode === "train" ? 6 : 4, mode === "drone" ? [2, 8] : mode === "truck" ? [14, 8] : []);
@@ -726,24 +747,8 @@ export class MapView {
       this.addHit("woutpost", o.id, o, { c: [s.x, s.y, rad] }, 2);
     }
     ctx.globalAlpha = 1;
-    const edges = w.network.edges;
     const anim = this.animating() && this._p >= 1;
-    // rails grow outwards from the hub
-    edges.forEach((e, i) => {
-      const q = this.stage(0.25 + (i / Math.max(1, edges.length)) * 0.35, 0.4 + (i / Math.max(1, edges.length)) * 0.35);
-      if (q <= 0) return;
-      const a = this.toScreen(e.a), full = this.toScreen(e.b);
-      const b = { x: a.x + (full.x - a.x) * q, y: a.y + (full.y - a.y) * q };
-      const hot = this.isHot("rail", i);
-      ctx.lineCap = "round";
-      if (hot) strokePath(ctx, [a, b], "rgba(255,255,255,.35)", 18);
-      strokePath(ctx, [a, b], "rgba(15,20,24,.8)", 9);
-      strokePath(ctx, [a, b], MODE_COLORS.train, 5);
-      strokePath(ctx, [a, b], "rgba(255,255,255,.85)", 1.5, [3, 6]);
-      // goods flow towards the hub: from b (outer) to a (inner)
-      if (anim) strokePath(ctx, [b, a], "rgba(255,255,255,.95)", 2.2, [5, 25], -((this.t * 40) % 30));
-      this.addHit("rail", i, e, { line: [a, b], w: 8 }, 1);
-    });
+    this.drawRail(w, anim);
     const drones = w.outposts.filter((o) => o.mode === "drone");
     drones.forEach((o, i) => {
       const q = this.stage(0.45 + (i / Math.max(1, drones.length)) * 0.3, 0.6 + (i / Math.max(1, drones.length)) * 0.3);
@@ -786,6 +791,73 @@ export class MapView {
         pill(ctx, o.id, s.x, s.y - Math.max(10, 350 * z * 0.6) - 9, "#15191e", "#fff", null, true, "700 11px 'Barlow Semi Condensed', sans-serif");
       }
     }
+  }
+
+  /**
+   * The rail network as built: double track (more pairs where traffic needs
+   * them), each signal block coloured, interchanges or roundabouts where
+   * lines split, stations with waiting bays, signals, and moving trains.
+   */
+  drawRail(w, anim) {
+    const { ctx } = this;
+    const net = w.network;
+    if (!net.edges.length) return;
+    const S = railScale(this.view.scale);
+    const grow = this.stage(0.25, 0.7);
+    const scr = (p) => this.toScreen(p);
+    // junction geometry
+    const J = (net.junctions || []).map((j) => {
+      const at = scr(j.at);
+      const info = j.legInfo || [];
+      const others = info.filter((l) => l.edge != null).map((l) => { const e = net.edges[l.edge]; return scr(e.from === j.point ? e.b : e.a); });
+      const dirs = legDirections(at, others);
+      let k = 0;
+      const legs = info.map((l) => ({ u: l.edge != null ? dirs.legs[k++] : dirs.station, pairs: l.pairs, role: l.role }));
+      const R = junctionRadius(legs.length, Math.max(1, ...legs.map((l) => l.pairs)), S, j.kind);
+      return { j, at, legs, R };
+    });
+    const Rof = (i) => J[i]?.R ?? 10;
+    const visible = (a, b) => !(Math.max(a.x, b.x) < -60 || Math.min(a.x, b.x) > this.w + 60 || Math.max(a.y, b.y) < -60 || Math.min(a.y, b.y) > this.h + 60);
+    // lines
+    const lanesOf = [];
+    net.edges.forEach((e, i) => {
+      const A = scr(e.a), B = scr(e.b);
+      if (!visible(A, B)) { lanesOf.push(null); return; }
+      const hot = this.isHot("rail", i);
+      if (grow < 1) {
+        // the reveal: lines grow outwards from the hub
+        const q = Math.max(0, Math.min(1, grow * 1.6 - (i / net.edges.length) * 0.6));
+        if (q > 0) strokePath(ctx, [A, { x: A.x + (B.x - A.x) * q, y: A.y + (B.y - A.y) * q }], MODE_COLORS.train, Math.max(3, S.bw * 1.5));
+        lanesOf.push(null);
+        return;
+      }
+      if (hot) strokePath(ctx, [A, B], "rgba(255,255,255,.28)", (S.ds / 2 + (e.tracks - 1) * S.pair) * 2 + S.bw + 14);
+      lanesOf.push(drawLine(ctx, A, B, { ra: Rof(e.from), rb: Rof(e.to), pairs: e.tracks, blocks: e.blocks, key: i }, S));
+      this.addHit("rail", i, e, { line: [A, B], w: S.ds / 2 + (e.tracks - 1) * S.pair + S.bw + 4 }, 1);
+    });
+    if (grow < 1) return;
+    // junctions and stations
+    for (const g of J) {
+      if (g.at.x < -80 || g.at.y < -80 || g.at.x > this.w + 80 || g.at.y > this.h + 80) continue;
+      const hot = this.isHot("junction", g.j.point);
+      if (hot) { ctx.beginPath(); ctx.arc(g.at.x, g.at.y, g.R + 8, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fill(); }
+      const st = g.j.station;
+      const o = w.outposts.find((x) => x.id === g.j.id);
+      const leg = g.legs[g.legs.length - 1];
+      if (!st.hub) drawStation(ctx, g.at, leg, g.R, S, {
+        length: trainLength(st.platforms || 1),
+        platforms: st.platforms,
+        fluid: o?.platforms?.map((p) => p.fluid),
+        bays: st.bays || 0,
+      });
+      drawJunction(ctx, g.at, g.legs, g.R, S, { conn: g.j.conn, kind: g.j.kind, stations: st.stations });
+      this.addHit("junction", g.j.point, g.j, { c: [g.at.x, g.at.y, g.R + 4] }, 4);
+    }
+    // trains
+    if (anim && S.z > 0.06) net.edges.forEach((e, i) => {
+      const lanes = lanesOf[i];
+      if (lanes) drawTrains(ctx, lanes, { tph: e.trainsPerHour, trainLen: e.trainLength, loadedTowards: "A" }, S, this.t);
+    });
   }
 
   drawWorldHub() {
