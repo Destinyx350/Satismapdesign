@@ -71,3 +71,19 @@ A rough build-cost score for comparing transport options on the same route:
 ## Power
 
 Power totals include factory machines plus miners and extractors at their clocks. Generator suggestions use Coal 75 MW, Fuel 250 MW and Nuclear 2,500 MW per generator.
+
+## Logistics buildings
+
+| Building | Number used |
+|---|---|
+| Freight Car | 32 slots, or 1,600 m³ at a Fluid Freight Platform |
+| Freight Platform | 48 slots |
+| Fluid Freight Platform | 2,400 m³ |
+| Truck | 48 slots |
+| Drone | 9 stacks per trip |
+| Storage Container / Industrial Storage Container | 24 / 48 slots |
+| Fluid Buffer / Industrial Fluid Buffer | 400 / 2,400 m³ |
+| Pipeline Pump Mk.1 / Mk.2 | 20 m / 50 m head lift |
+| Belt or pipe segment | 56 m at most |
+| Conveyor lift | 48 m at most |
+| Factory floors | 16 m apart |

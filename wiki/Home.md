@@ -11,6 +11,7 @@ Satismapdesign plans a Satisfactory 1.0 factory from start to finish. You say wh
 - [[Map Overlay and Nodes]]: the real map, nodes, excluding nodes and coordinates
 - [[Importing Nodes]]: custom nodes in JSON and CSV
 - [[Transport and Logistics]]: belts, pipes, trucks, trains and drones
+- [[Logistics Build Guide]]: stations, names, platforms, belts, pipes and pumps, step by step
 - [[Platform Layout]]: how machines are arranged on floors
 - [[AI Advisor]]: what Claude does and how your API key is handled
 - [[Items and Machines]]: the reference pages and what "maxed out" means

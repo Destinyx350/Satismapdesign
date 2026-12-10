@@ -335,3 +335,40 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .flow-dialog-head { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .flow-dialog-head h2 { font-size: 22px; }
 .flowwrap.big { flex: 1; max-height: none; border: 0; border-radius: 0; }
+
+/* Logistics tab */
+.logi-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.logi-head label { color: var(--muted); font-size: 13px; }
+.logi-head input { width: 90px; padding: 4px 8px; }
+.copy-msg { min-height: 18px; margin: 2px 0 6px; font-size: 13px; color: var(--ok); }
+.seg.seg5 { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 14px; }
+.seg.seg5 span { font-size: 12.5px; padding: 6px 2px; }
+.kpis.kpis4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpis.kpis4 .kpi b { font-size: 22px; }
+.mode-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.route-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; margin-bottom: 6px; color: var(--ink); cursor: pointer; font-size: 13.5px; }
+.route-row:hover { border-color: var(--muted); }
+.route-row.static { cursor: default; grid-template-columns: auto auto minmax(0, 1fr); }
+.route-row small { color: var(--faint); }
+.route-items { display: inline-flex; gap: 2px; }
+.routecard { background: var(--raise); border: 1px solid var(--line); border-left: 5px solid var(--belt); border-radius: var(--r-m); margin-bottom: 10px; padding: 0 12px; }
+.routecard[open] { padding-bottom: 12px; }
+.routecard > summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer; list-style: none; }
+.routecard > summary::-webkit-details-marker { display: none; }
+.routecard > summary small { color: var(--muted); }
+.routecard h5 { font-family: var(--cond); font-size: 14.5px; margin: 14px 0 6px; color: var(--ink); }
+.routecard .why { color: var(--muted); font-size: 13.5px; margin: 0 0 8px; }
+.routecard .items { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
+.build-steps { margin: 0; padding-left: 22px; font-size: 13.5px; }
+.build-steps li { margin-bottom: 6px; padding-left: 2px; }
+.build-steps li::marker { color: var(--factory); font-family: var(--cond); font-weight: 700; }
+.names { display: flex; flex-direction: column; gap: 5px; }
+.name-chip { display: flex; align-items: center; gap: 10px; text-align: left; background: #11151a; border: 1px solid var(--line); border-radius: var(--r-s); padding: 6px 10px; color: var(--ink); cursor: copy; font-family: ui-monospace, monospace; font-size: 13px; }
+.name-chip small { display: block; font-family: var(--font); color: var(--faint); font-size: 11.5px; }
+.name-chip:hover { border-color: var(--accent); }
+.bill td { padding: 5px 6px; }
+.frow { background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px; margin-bottom: 8px; }
+.frow header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.frow header small { color: var(--muted); }
+.frow table { font-size: 12.5px; }
+.frow thead th { padding-top: 8px; }

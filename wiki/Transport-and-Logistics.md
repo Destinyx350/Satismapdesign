@@ -34,7 +34,7 @@ Used nodes are grouped into outposts: working outwards from the factory, each no
 
 A "stack" is the item's stack size: 100 for ores, 50 for frames and so on. Methods you have not unlocked are never picked.
 
-The **Transport** tab lists every possible method for each route, with what it takes:
+The **Logistics** tab (see [[Logistics Build Guide]]) lists every possible method for each route, with what it takes:
 
 - **Belts and pipes:** one line per item, with the tier needed (Mk.1 60, Mk.2 120, Mk.3 270, Mk.4 480, Mk.5 780, Mk.6 1,200/min; pipes Mk.1 300 and Mk.2 600 m³/min), split into several lines above the top tier.
 - **Trains:** trains, freight cars and fluid cars, and round-trip time.
@@ -43,4 +43,4 @@ The **Transport** tab lists every possible method for each route, with what it t
 
 Vehicle counts include 10% headroom. The *Effort* column is a rough build-cost score for comparing options. Assumptions are on [[Formulas and Assumptions]].
 
-Press **Use** on any option to override the pick for that route. Your choice is saved and shown on the map.
+In the **Routes** view, press **Use** on any option to override the pick for that route. Your choice is saved and shown on the map.

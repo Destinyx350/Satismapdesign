@@ -20,6 +20,17 @@ OUT = os.path.join(ROOT, "data", "images.json")
 API = "https://satisfactory.wiki.gg/api.php"
 UA = "Satismapdesign-build/1.0 (fan-made planner; image URL lookup)"
 
+# Logistics buildings used by the build guide (keys are "bld:<wiki name>").
+LOGISTICS = [
+    "Train Station", "Freight Platform", "Fluid Freight Platform", "Truck Station", "Drone Port",
+    "Storage Container", "Industrial Storage Container", "Fluid Buffer", "Industrial Fluid Buffer",
+    "Pipeline Pump Mk.1", "Pipeline Pump Mk.2", "Pipeline Mk.1", "Pipeline Mk.2", "Valve",
+    "Conveyor Belt Mk.1", "Conveyor Belt Mk.2", "Conveyor Belt Mk.3", "Conveyor Belt Mk.4",
+    "Conveyor Belt Mk.5", "Conveyor Belt Mk.6", "Conveyor Splitter", "Conveyor Merger",
+    "Conveyor Lift Mk.1", "Conveyor Pole", "Pipeline Support", "Railway", "Electric Locomotive",
+    "Freight Car", "Truck", "Drone", "Power Shard", "Foundation 4m (FICSIT)",
+]
+
 # Wiki file names that differ from the in-game display name.
 OVERRIDES = {
     "Desc_Water_C": "Water",
@@ -78,6 +89,9 @@ def main():
     for group in ("machines", "extractors", "generators"):
         for cid, b in data[group].items():
             wanted[cid] = b["name"]
+
+    for name in LOGISTICS:
+        wanted["bld:" + name] = name
 
     found = lookup(set(wanted.values()), 64)
     out, missing = {}, []

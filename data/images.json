@@ -782,6 +782,134 @@
 "Desc_Wood_C": {
 "full": "https://satisfactory.wiki.gg/images/Wood.png?729069",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Wood.png/64px-Wood.png?729069"
+},
+"bld:Conveyor Belt Mk.1": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.1.png?b2ac54",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.1.png/64px-Conveyor_Belt_Mk.1.png?b2ac54"
+},
+"bld:Conveyor Belt Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.2.png?9397d8",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.2.png/64px-Conveyor_Belt_Mk.2.png?9397d8"
+},
+"bld:Conveyor Belt Mk.3": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.3.png?dc60e7",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.3.png/64px-Conveyor_Belt_Mk.3.png?dc60e7"
+},
+"bld:Conveyor Belt Mk.4": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.4.png?e6fc1d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.4.png/64px-Conveyor_Belt_Mk.4.png?e6fc1d"
+},
+"bld:Conveyor Belt Mk.5": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.5.png?42cd1d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.5.png/64px-Conveyor_Belt_Mk.5.png?42cd1d"
+},
+"bld:Conveyor Belt Mk.6": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.6.png?64e8e7",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.6.png/64px-Conveyor_Belt_Mk.6.png?64e8e7"
+},
+"bld:Conveyor Lift Mk.1": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.1.png?5ea9e9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.1.png/64px-Conveyor_Lift_Mk.1.png?5ea9e9"
+},
+"bld:Conveyor Merger": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Merger.png?c019d0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Merger.png/64px-Conveyor_Merger.png?c019d0"
+},
+"bld:Conveyor Pole": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Pole.png?b9b801",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Pole.png/64px-Conveyor_Pole.png?b9b801"
+},
+"bld:Conveyor Splitter": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Splitter.png?4061c2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Splitter.png/64px-Conveyor_Splitter.png?4061c2"
+},
+"bld:Drone": {
+"full": "https://satisfactory.wiki.gg/images/Drone.png?3b7b04",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Drone.png/64px-Drone.png?3b7b04"
+},
+"bld:Drone Port": {
+"full": "https://satisfactory.wiki.gg/images/Drone_Port.png?b91901",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Drone_Port.png/64px-Drone_Port.png?b91901"
+},
+"bld:Electric Locomotive": {
+"full": "https://satisfactory.wiki.gg/images/Electric_Locomotive.png?8ea34a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Electric_Locomotive.png/64px-Electric_Locomotive.png?8ea34a"
+},
+"bld:Fluid Buffer": {
+"full": "https://satisfactory.wiki.gg/images/Fluid_Buffer.png?72de99",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Buffer.png/64px-Fluid_Buffer.png?72de99"
+},
+"bld:Fluid Freight Platform": {
+"full": "https://satisfactory.wiki.gg/images/Fluid_Freight_Platform.png?8902df",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Freight_Platform.png/64px-Fluid_Freight_Platform.png?8902df"
+},
+"bld:Foundation 4m (FICSIT)": {
+"full": "https://satisfactory.wiki.gg/images/Foundation_4m_%28FICSIT%29.png?b523eb",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Foundation_4m_%28FICSIT%29.png/64px-Foundation_4m_%28FICSIT%29.png?b523eb"
+},
+"bld:Freight Car": {
+"full": "https://satisfactory.wiki.gg/images/Freight_Car.png?7a5fd1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Car.png/64px-Freight_Car.png?7a5fd1"
+},
+"bld:Freight Platform": {
+"full": "https://satisfactory.wiki.gg/images/Freight_Platform.png?27866a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Platform.png/64px-Freight_Platform.png?27866a"
+},
+"bld:Industrial Fluid Buffer": {
+"full": "https://satisfactory.wiki.gg/images/Industrial_Fluid_Buffer.png?55da92",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Industrial_Fluid_Buffer.png/64px-Industrial_Fluid_Buffer.png?55da92"
+},
+"bld:Industrial Storage Container": {
+"full": "https://satisfactory.wiki.gg/images/Industrial_Storage_Container.png?822b63",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Industrial_Storage_Container.png/64px-Industrial_Storage_Container.png?822b63"
+},
+"bld:Pipeline Mk.1": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Mk.1.png?3f4c66",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Mk.1.png/64px-Pipeline_Mk.1.png?3f4c66"
+},
+"bld:Pipeline Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Mk.2.png?adf0a8",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Mk.2.png/64px-Pipeline_Mk.2.png?adf0a8"
+},
+"bld:Pipeline Pump Mk.1": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Pump_Mk.1.png?3427d2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Pump_Mk.1.png/64px-Pipeline_Pump_Mk.1.png?3427d2"
+},
+"bld:Pipeline Pump Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Pump_Mk.2.png?40aa6c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Pump_Mk.2.png/64px-Pipeline_Pump_Mk.2.png?40aa6c"
+},
+"bld:Pipeline Support": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Support.png?7b7518",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Support.png/64px-Pipeline_Support.png?7b7518"
+},
+"bld:Power Shard": {
+"full": "https://satisfactory.wiki.gg/images/Power_Shard.png?fbe8b6",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Shard.png/64px-Power_Shard.png?fbe8b6"
+},
+"bld:Railway": {
+"full": "https://satisfactory.wiki.gg/images/Railway.png?13e1c3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway.png/64px-Railway.png?13e1c3"
+},
+"bld:Storage Container": {
+"full": "https://satisfactory.wiki.gg/images/Storage_Container.png?ab0f64",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Storage_Container.png/64px-Storage_Container.png?ab0f64"
+},
+"bld:Train Station": {
+"full": "https://satisfactory.wiki.gg/images/Train_Station.png?9a06ba",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station.png/64px-Train_Station.png?9a06ba"
+},
+"bld:Truck": {
+"full": "https://satisfactory.wiki.gg/images/Truck.png?90dc0b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck.png/64px-Truck.png?90dc0b"
+},
+"bld:Truck Station": {
+"full": "https://satisfactory.wiki.gg/images/Truck_Station.png?98f43c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Station.png/64px-Truck_Station.png?98f43c"
+},
+"bld:Valve": {
+"full": "https://satisfactory.wiki.gg/images/Valve.png?9340bd",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Valve.png/64px-Valve.png?9340bd"
 }
 }
 }

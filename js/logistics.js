@@ -113,6 +113,13 @@ export function bestSite(data, needs, nodes, opts = {}) {
   return { x: Math.round(x), y: Math.round(y) };
 }
 
+/** Outpost names: A, B, ... Z, AA, AB, ... (letters read clearly in game and on the map). */
+export function outpostId(i) {
+  let s = "";
+  for (let n = i; n >= 0; n = Math.floor(n / 26) - 1) s = String.fromCharCode(65 + (n % 26)) + s;
+  return s;
+}
+
 /**
  * Group extraction points into compact outposts: each node joins the nearest
  * outpost whose centre is within `radius` metres, otherwise it starts a new one.
@@ -139,7 +146,7 @@ export function buildOutposts(extraction, radius = 250, site = null) {
   return groups.map((g, i) => {
     const items = {};
     for (const e of g.list) items[e.resource] = (items[e.resource] || 0) + e.rate;
-    return { id: `O${i + 1}`, x: g.x, y: g.y, extraction: g.list, items };
+    return { id: outpostId(i), x: g.x, y: g.y, extraction: g.list, items };
   });
 }
 

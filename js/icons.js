@@ -19,6 +19,13 @@ export function mapImage() {
   return map;
 }
 
+/** Picture id for a building by display name (logistics list or game data). */
+export function buildingId(name) {
+  if (images["bld:" + name]) return "bld:" + name;
+  const hit = Object.entries(names).find(([, n]) => n === name);
+  return hit ? hit[0] : "bld:" + name;
+}
+
 export function iconUrl(id, big = false) {
   const im = images[id];
   if (!im) return null;
@@ -38,8 +45,12 @@ function initials(name) {
   return name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 }
 
+function nameOf(id) {
+  return names[id] || (id.startsWith("bld:") ? id.slice(4) : id);
+}
+
 export function badge(id, size) {
-  const name = names[id] || id;
+  const name = nameOf(id);
   return `<span class="ic ic-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;--h:${hue(id)}" title="${esc(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
 }
 
@@ -47,7 +58,7 @@ export function badge(id, size) {
 export function icon(id, size = 24, { big = false, label = false, eager = false } = {}) {
   const url = iconUrl(id, big || size > 64);
   if (!url) return badge(id, size);
-  const name = names[id] || id;
+  const name = nameOf(id);
   return `<img class="ic" src="${esc(url)}" width="${size}" height="${size}" loading="${eager ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer" data-icon="${esc(id)}" alt="${label ? esc(name) : ""}"${label ? "" : ' aria-hidden="true"'}>`;
 }
 

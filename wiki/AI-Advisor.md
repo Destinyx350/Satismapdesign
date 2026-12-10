@@ -6,7 +6,7 @@ The optimiser is maths: it finds the cheapest recipe mix and the shortest-haul s
 - **Site:** keep the current site, or a suggested new one with a reason. A suggested site appears as a pink crosshair, and **Move the factory there** replans around it.
 - **Watch out for:** problems such as power, byproducts, long belts, or a node that is too far.
 - **Build order:** the steps in order.
-- **Transport:** comments per route. Where Claude prefers a different method, **Use this** applies it.
+- **Logistics:** comments per route. Where Claude prefers a different method, **Use this** applies it.
 - **Platform tips.**
 
 You can also type a question, for example *"I only have Mk.4 belts"*.

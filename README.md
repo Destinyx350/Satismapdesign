@@ -17,6 +17,7 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Site finder | From dozens of starting points, takes the nearest and purest nodes and moves the factory to their weighted geometric median; keeps the site with the least total rate × distance. |
 | Flow diagram | The whole production chain from raw resources to your products, with links sized by flow. |
 | Transport planner | Picks belt, pipe, truck, train or drone for each outpost and shows vehicle counts, round-trip times and the other options. |
+| Logistics build guide | For every route: named train stations, truck stations, drone ports, storage containers and fluid buffers; how many freight platforms (and which item each loads), freight cars, locomotives, belts by tier and length, pipes, pumps from the real height difference, poles, lifts, mergers and power shards; plus numbered build steps. Inside the factory: every row's belts, splitters, mergers, pipes and floor lifts. A full bill of materials, and one-click copy of all names. |
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
 | Item database | All 175 items, with pictures, and every recipe that makes or uses them. |
 | Machine database | Every recipe per machine, with inputs and outputs per minute at 100%, at 250%, and maxed out (250% with every Somersloop slot filled), plus belt-saturation counts. |
@@ -67,6 +68,7 @@ js/map.js             canvas map overlay and platform drawing
 js/db.js              item and machine reference pages
 js/ai.js              Claude advisor
 js/flow.js            production chain diagram
+js/buildplan.js       logistics build guide: names, stations, belts, pipes, pumps, bill of materials
 js/icons.js           item and building pictures (loaded from the wiki)
 js/app.js             UI wiring and state
 js/vendor/            official Anthropic SDK bundled for the browser

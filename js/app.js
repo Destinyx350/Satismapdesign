@@ -3,7 +3,8 @@ import { planLogistics, WORLD, PURITY } from "./logistics.js";
 import { MapView, RESOURCE_COLORS, MODE_COLORS, modeName, fmt, drawPlatform } from "./map.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
-import { setImages, icon, installFallback, mapImage } from "./icons.js";
+import { setImages, icon, installFallback, mapImage, buildingId } from "./icons.js";
+import { buildGuide, guideText, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 
 const $ = (s) => document.querySelector(s);
@@ -42,6 +43,7 @@ const state = {
   item: null,
   machine: null,
   hintSeen: false,
+  factoryName: "HQ",
 };
 
 /* ---------- persistence ---------- */
@@ -363,6 +365,7 @@ function design({ frame = false } = {}) {
   if (state.autoSite || !state.site) state.site = lg.site;
   save();
   floor = 0;
+  openRoute = null;
   aiAdvice = null;
   map.aiSite = null;
   renderSummary();
@@ -458,35 +461,134 @@ function renderSteps() {
     <p class="fine">Machines in a group share one clock speed so the total is exact. Rates are per minute.</p>`;
 }
 
+/* ---------- logistics ---------- */
+let guide = null;
+let logiView = "overview";
+
 function renderTransport() {
-  const remote = lg.outposts.filter((o) => !o.onSite);
-  const html = lg.outposts.map((o) => {
-    const r = lg.routes.find((x) => x.from === o.id);
-    const nodes = `<table><thead><tr><th>Node</th><th>Extractor</th><th class="num">Rate</th><th class="num">Clock</th></tr></thead><tbody>
-      ${o.extraction.map((e) => `<tr><td><span class="ioi">${icon(e.resource, 20)} ${esc(itemName(data, e.resource))}, ${e.node.purity}</span></td><td>${esc(data.extractors[e.extractor].name)}</td><td class="num">${fmt(e.rate)}</td><td class="num">${Math.round(e.clock * 100)}%</td></tr>`).join("")}</tbody></table>`;
-    const items = `<div class="items">${Object.entries(o.items).map(([i, v]) => `<span class="ioi">${icon(i, 22)} ${fmt(v)}/min ${esc(itemName(data, i))}</span>`).join("")}</div>`;
-    if (!r) return `<section class="route mode-belt"><h4>${o.id}: next to the factory</h4><p class="why">Belt straight in.</p>${items}${nodes}</section>`;
-    const mode = r.chosen || r.best.mode;
-    const opt = r.options.find((x) => x.mode === mode);
-    return `<section class="route mode-${mode}">
-      <h4>${o.id} to the factory: ${modeName(mode)}, ${(r.distance / 1000).toFixed(2)} km</h4>
-      <p class="why">${r.chosen && r.chosen !== r.best.mode ? "Your choice." : esc(r.best.reason || "")}</p>
-      ${items}
-      <p class="what">${esc(opt.detail)}</p>
-      ${nodes}
-      <table><thead><tr><th>Option</th><th>What it takes</th><th class="num">Effort</th><th></th></tr></thead><tbody>
-      ${r.options.map((x) => `<tr><td><span class="ioi"><i style="display:inline-block;width:12px;height:4px;background:${MODE_COLORS[x.mode]};border-radius:2px"></i>${modeName(x.mode)}</span></td><td><small>${esc(x.detail)}</small></td><td class="num">${Math.round(x.effort)}</td><td>${x.mode === mode ? "In use" : `<button class="link" data-route="${o.id}" data-mode="${x.mode}">Use</button>`}</td></tr>`).join("")}
-      </tbody></table>
-    </section>`;
-  }).join("");
-  const water = lg.water.extractors ? `<p class="note">Water: ${lg.water.extractors} Water Extractor${lg.water.extractors > 1 ? "s" : ""} (${fmt(lg.water.rate)} m³/min) on the nearest lake or coast, piped in.</p>` : "";
-  $("#sub-transport").innerHTML = `${water}${remote.length ? "" : '<p class="note">Every node the plan uses is next to the factory: belts only.</p>'}${html}<p class="fine">Effort is a rough build-cost score for comparing options. Assumptions are in the wiki.</p>`;
-  $("#sub-transport").querySelectorAll("[data-route]").forEach((b) => b.addEventListener("click", () => {
-    state.routeOverrides[b.dataset.route] = b.dataset.mode;
-    lg.routes.find((x) => x.from === b.dataset.route).chosen = b.dataset.mode;
-    save(); renderTransport(); updateMap();
-  }));
+  guide = buildGuide(data, plan, lg, { name: state.factoryName || "HQ", nodes: allNodes() });
+  const el = $("#sub-transport");
+  const views = [["overview", "Overview"], ["routes", "Routes"], ["factory", "Factory belts"], ["materials", "Materials"], ["names", "Names"]];
+  el.innerHTML = `
+    <div class="logi-head">
+      <label for="factory-name">Factory name</label>
+      <input id="factory-name" maxlength="16" value="${esc(state.factoryName || "HQ")}" title="Used in every station and container name">
+      <button class="btn small" id="copy-names">Copy names</button>
+      <button class="btn small" id="copy-guide">Copy guide</button>
+      <button class="btn small" id="dl-guide">Download</button>
+    </div>
+    <p class="copy-msg" id="copy-msg" role="status"></p>
+    <div class="seg seg5" role="tablist" aria-label="Logistics views">${views.map(([k, l]) => `<label><input type="radio" name="logi-view" value="${k}" ${k === logiView ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+    <div id="logi-body"></div>`;
+  $("#factory-name").addEventListener("change", (e) => { state.factoryName = e.target.value.trim() || "HQ"; save(); renderTransport(); });
+  $$('input[name="logi-view"]').forEach((r) => r.addEventListener("change", () => { logiView = r.value; renderLogiBody(); }));
+  $("#copy-names").addEventListener("click", () => copyText(guide.names.map((n) => `${n.kind}: ${n.name}`).join("\n"), "All names copied."));
+  $("#copy-guide").addEventListener("click", () => copyText(guideText(data, guide), "Build guide copied."));
+  $("#dl-guide").addEventListener("click", () => download(`${guide.name}-logistics-guide.txt`, guideText(data, guide), "text/plain"));
+  renderLogiBody();
 }
+
+async function copyText(text, ok) {
+  const msg = $("#copy-msg");
+  try { await navigator.clipboard.writeText(text); msg.textContent = ok; } catch { msg.textContent = "Your browser blocked the clipboard. Use Download instead."; }
+  setTimeout(() => { if (msg.textContent === ok) msg.textContent = ""; }, 2500);
+}
+
+function modeDot(m) {
+  return `<i class="mode-dot" style="background:${MODE_COLORS[m] || "#888"}"></i>`;
+}
+
+function billRows(list) {
+  return list.map((b) => `<tr><td><span class="ioi">${icon(buildingId(b.name), 26)} ${esc(b.name)}</span>${b.note ? `<br><small class="fine">${esc(b.note)}</small>` : ""}</td><td class="num"><b>${Math.round(b.qty).toLocaleString("en-US")}</b>${b.unit ? ` ${b.unit}` : ""}</td></tr>`).join("");
+}
+
+function renderLogiBody() {
+  const body = $("#logi-body");
+  const g = guide;
+  const q = (n) => g.bill.filter((b) => b.name.startsWith(n)).reduce((s, b) => s + b.qty, 0);
+  if (logiView === "overview") {
+    const stations = q("Train Station") + q("Truck Station") + q("Drone Port");
+    body.innerHTML = `
+      <div class="kpis kpis4">
+        <div class="kpi"><b>${stations}</b><small>stations and ports</small></div>
+        <div class="kpi"><b>${q("Industrial Storage") + q("Storage Container")}</b><small>storage containers</small></div>
+        <div class="kpi"><b>${q("Industrial Fluid Buffer") + q("Fluid Buffer")}</b><small>fluid buffers</small></div>
+        <div class="kpi"><b>${q("Pipeline Pump")}</b><small>pipeline pumps</small></div>
+        <div class="kpi"><b>${(q("Conveyor Belt") / 1000).toFixed(1)} km</b><small>of belts</small></div>
+        <div class="kpi"><b>${(q("Pipeline Mk") / 1000).toFixed(1)} km</b><small>of pipes</small></div>
+      </div>
+      <h3>Routes</h3>
+      ${g.routes.map((r) => `<button class="route-row" data-open-route="${r.id}">
+        ${modeDot(r.onSite ? "belt" : r.mode)}<b>Outpost ${r.id}</b>
+        <span class="route-items">${Object.keys(r.items).map((i) => icon(i, 22)).join("")}</span>
+        <span>${r.onSite ? "Next to the factory" : `${modeName(r.mode)}, ${(r.distance / 1000).toFixed(2)} km`}</span>
+        <small>${r.onSite ? "" : `${r.rise >= 0 ? "+" : ""}${r.rise} m`}</small>
+      </button>`).join("")}
+      ${g.water ? `<div class="route-row static">${icon("Desc_Water_C", 22)}<b>Water</b><span>${g.water.extractors} Water Extractor${g.water.extractors > 1 ? "s" : ""}, ${fmt(g.water.rate)} m³/min, ${g.water.lines}× Pipeline Mk.2</span></div>` : ""}
+      <h3>How the names work</h3>
+      <p class="hint-text" style="margin-top:0">Outposts are lettered <b>A</b>, <b>B</b>, <b>C</b> and so on, nearest first. Loading ends are named after the outpost (<i>B Copper Load</i>); the factory ends start with <b>${esc(g.name)}</b> (<i>${esc(g.name)} B Copper Unload</i>), so they sort together in the train timetable and on the map. Containers are <i>${esc(g.name)} Copper Buffer</i>. Change the factory name above to rename everything.</p>
+      <p class="fine">Lengths include ${Math.round((LOGI.terrain - 1) * 100)}% extra for terrain. Heights come from the node data; the factory ground is taken as ${Math.round(g.siteZ)} m.</p>`;
+    body.querySelectorAll("[data-open-route]").forEach((b) => b.addEventListener("click", () => { logiView = "routes"; openRoute = b.dataset.openRoute; renderTransport(); }));
+  } else if (logiView === "routes") {
+    body.innerHTML = g.routes.map((r) => {
+      const lr = lg.routes.find((x) => x.from === r.id);
+      const opts = lr ? `<h5>Other ways to move it</h5><table><thead><tr><th>Option</th><th>What it takes</th><th class="num">Effort</th><th></th></tr></thead><tbody>
+        ${lr.options.map((x) => `<tr><td><span class="ioi">${modeDot(x.mode)}${modeName(x.mode)}</span></td><td><small>${esc(x.detail)}</small></td><td class="num">${Math.round(x.effort)}</td><td>${x.mode === r.mode ? "In use" : `<button class="link" data-route="${r.id}" data-mode="${x.mode}">Use</button>`}</td></tr>`).join("")}
+        </tbody></table>` : "";
+      return `<details class="routecard mode-${r.onSite ? "belt" : r.mode}" ${openRoute === r.id || (!openRoute && r === g.routes[0]) ? "open" : ""} id="route-${r.id}">
+        <summary>${modeDot(r.onSite ? "belt" : r.mode)}<b>Outpost ${r.id}</b> ${esc(r.label.replace(/\+/g, ", "))}<span class="spacer"></span><small>${r.onSite ? "next to the factory" : `${modeName(r.mode)}, ${(r.distance / 1000).toFixed(2)} km, ${r.rise >= 0 ? "+" : ""}${r.rise} m`}</small></summary>
+        ${lr && !lr.chosen ? `<p class="why">${esc(lr.best.reason || "")}</p>` : lr ? '<p class="why">Your choice.</p>' : ""}
+        <div class="items">${Object.entries(r.items).map(([i, v]) => `<span class="ioi">${icon(i, 24)} ${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}</span>`).join("")}</div>
+        ${r.names.length ? `<h5>Names</h5><div class="names">${r.names.map((n) => `<button class="name-chip" data-copy="${esc(n.name)}" title="Copy">${icon(buildingId(n.kind === "Storage" ? "Industrial Storage Container" : n.kind === "Fluid Buffer" ? "Fluid Buffer" : n.kind === "Train" ? "Electric Locomotive" : n.kind), 22)}<span><small>${esc(n.kind)}${n.where ? `, at ${esc(n.where)}` : ""}</small>${esc(n.name)}</span></button>`).join("")}</div>` : ""}
+        <h5>Build it</h5>
+        <ol class="build-steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+        <h5>Parts for this route</h5>
+        <table class="bill"><tbody>${billRows(r.parts.list())}</tbody></table>
+        ${opts}
+      </details>`;
+    }).join("") + (g.water ? `<details class="routecard mode-pipe"><summary>${icon("Desc_Water_C", 22)}<b>Water</b><span class="spacer"></span><small>${fmt(g.water.rate)} m³/min</small></summary>
+      <ol class="build-steps">
+        <li>Build ${g.water.extractors} Water Extractor${g.water.extractors > 1 ? "s" : ""} on the nearest lake or coast (120 m³/min each at 100%).</li>
+        <li>Connect them to ${g.water.lines}× Pipeline Mk.2 (600 m³/min each) running to the factory.</li>
+        <li>${g.water.pumps.count ? `Water lies lower than the factory: add ${g.water.pumps.count} Pipeline Pump Mk.${g.water.pumps.mk} per pipe, right after the extractors and then every ${g.water.pumps.mk === 1 ? LOGI.pumpMk1 : LOGI.pumpMk2} m of height.` : "No pumps needed if the water is level with the factory."}</li>
+        <li>End in an Industrial Fluid Buffer named "${esc(g.name)} Water Buffer", then pipe into the fluid manifold.</li>
+      </ol></details>` : "");
+    body.querySelectorAll("[data-route]").forEach((b) => b.addEventListener("click", () => {
+      state.routeOverrides[b.dataset.route] = b.dataset.mode;
+      lg.routes.find((x) => x.from === b.dataset.route).chosen = b.dataset.mode;
+      openRoute = b.dataset.route;
+      save(); renderTransport(); updateMap();
+    }));
+    body.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, `Copied "${b.dataset.copy}".`)));
+    if (openRoute) $(`#route-${openRoute}`)?.scrollIntoView({ block: "start" });
+  } else if (logiView === "factory") {
+    const f = g.factory;
+    const byFloor = {};
+    for (const row of f.rows) (byFloor[row.floor] ||= []).push(row);
+    const line = (x, kind) => `<tr><td><span class="ioi">${icon(x.item, 22)} ${esc(itemName(data, x.item))}</span></td><td class="num">${fmt(x.rate)}</td>
+      <td><span class="ioi">${icon(buildingId(x.fluid ? `Pipeline ${x.tier}` : `Conveyor Belt ${x.tier}`), 20)} ${x.lines > 1 ? `${x.lines}× ` : ""}${x.fluid ? "Pipe" : "Belt"} ${x.tier}</span></td>
+      <td>${kind === "in" ? (x.fluid ? (x.pumps.count ? `${x.pumps.count}× Pump Mk.${x.pumps.mk}` : "pipe manifold") : `${x.splitters} splitter${x.splitters === 1 ? "" : "s"}${x.lifts ? `, ${x.lifts} lift${x.lifts > 1 ? "s" : ""} from floor ${x.fromFloors.join("/")}` : ""}`) : (x.fluid ? "pipe out" : `${x.mergers} merger${x.mergers === 1 ? "" : "s"}`)}</td></tr>`;
+    body.innerHTML = `<p class="hint-text" style="margin-top:0">Every row is a manifold: the input belt runs past the machines with a splitter in front of each one except the last, and a merger collects each machine's output. Lifts carry items between floors (${LOGI.floorHeight} m apart).</p>` +
+      Object.entries(byFloor).map(([fl, rows]) => `<h3>Floor ${fl}</h3>${rows.map((row) => `
+        <section class="frow">
+          <header>${icon(row.step.machine, 30)}<b>${esc(row.step.name)}</b><small>${row.step.count}× ${esc(data.machines[row.step.machine].name)} at ${Math.round(row.step.clock * 100)}%</small></header>
+          <table><thead><tr><th>In</th><th class="num">/min</th><th>Line</th><th>Fittings</th></tr></thead><tbody>${row.inputs.map((x) => line(x, "in")).join("")}</tbody>
+          <thead><tr><th>Out</th><th class="num">/min</th><th>Line</th><th>Fittings</th></tr></thead><tbody>${row.outputs.map((x) => line(x, "out")).join("")}</tbody></table>
+        </section>`).join("")}`).join("") +
+      `<h3>Products</h3>${f.products.map((p) => `<div class="route-row static">${icon(p.item, 22)}<b>${esc(itemName(data, p.item))}</b><span>${fmt(p.rate)}/min on ${p.lines > 1 ? `${p.lines}× ` : ""}${p.fluid ? "Pipe" : "Belt"} ${p.tier} into an ${p.fluid ? "Industrial Fluid Buffer" : "Industrial Storage Container"} named "${esc(g.name)} ${esc(itemName(data, p.item))} Output"</span></div>`).join("")}`;
+  } else if (logiView === "materials") {
+    body.innerHTML = `<table class="bill"><thead><tr><th>Building</th><th class="num">Amount</th></tr></thead><tbody>${billRows(g.bill)}</tbody></table>
+      <p class="fine">Belt and pipe lengths are estimates: route length plus ${Math.round((LOGI.terrain - 1) * 100)}% for terrain, about 30 m from each extractor, and each factory row's length plus 16 m. Conveyor lifts are listed as Mk.1; build them at the same tier as their belt.</p>`;
+  } else {
+    const groups = {};
+    for (const n of g.names) (groups[n.kind] ||= []).push(n);
+    body.innerHTML = Object.entries(groups).map(([k, list]) => `<h3>${esc(k)}${list.length > 1 ? "s" : ""}</h3>
+      <div class="names">${list.map((n) => `<button class="name-chip" data-copy="${esc(n.name)}" title="Copy">${icon(buildingId(k === "Storage" ? "Industrial Storage Container" : k === "Train" ? "Electric Locomotive" : k), 22)}<span><small>${n.where ? `at ${esc(n.where)}` : "train"}${n.route ? `, ${esc(n.route)}` : ""}</small>${esc(n.name)}</span></button>`).join("")}</div>`).join("") +
+      '<p class="fine">Click a name to copy it, then paste it when you name the building in game.</p>';
+    body.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, `Copied "${b.dataset.copy}".`)));
+  }
+}
+let openRoute = null;
 
 function renderPlatform() {
   const p = lg.platform;
@@ -748,9 +850,9 @@ function doImport(e) {
   }
 }
 
-function download(name, text) {
+function download(name, text, type = "application/json") {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);

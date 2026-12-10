@@ -10,6 +10,7 @@
 **How it works**
 - [[Production Planner]]
 - [[Transport and Logistics]]
+- [[Logistics Build Guide]]
 - [[Platform Layout]]
 - [[Items and Machines]]
 - [[Formulas and Assumptions]]
