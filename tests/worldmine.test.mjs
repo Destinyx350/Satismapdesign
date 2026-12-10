@@ -36,7 +36,7 @@ test("stations stay buildable and trains carry the flow", () => {
     assert.ok(o.platforms.length >= 1 && o.platforms.length <= 8, `${o.id}: ${o.platforms.length} platforms`);
     for (const [res, rate] of Object.entries(o.items)) {
       const per = o.platforms.filter((p) => p.res === res).length;
-      const cap = data.items[res].liquid ? 1600 : 32 * data.items[res].stack;
+      const cap = data.items[res].liquid ? 2400 : 32 * data.items[res].stack;
       assert.ok(per * o.trains * cap >= (rate * o.trip) / 60, `${o.id} ${res} under capacity`);
     }
   }
@@ -58,4 +58,28 @@ test("station variants build as blueprints", () => {
     const st = buildStation(T, x.platforms);
     assert.equal(st.counts.Build_TrainStation_C, 1);
   }
+});
+
+test("node selection: resources, purity, skipped and picked nodes", async () => {
+  const { selectWorldNodes } = await import("../js/worldmine.js");
+  const all = selectWorldNodes(nodes, {});
+  assert.equal(all.length, nodes.filter((n) => n.resource !== "Desc_Water_C").length);
+  const iron = selectWorldNodes(nodes, { resources: ["Desc_OreIron_C"] });
+  assert.ok(iron.length > 50 && iron.every((n) => n.resource === "Desc_OreIron_C"));
+  const purePure = selectWorldNodes(nodes, { resources: ["Desc_OreIron_C"], purities: ["pure"] });
+  assert.ok(purePure.length > 0 && purePure.every((n) => n.purity === "pure"));
+  const skipped = selectWorldNodes(nodes, { resources: ["Desc_OreIron_C"], off: [iron[0].id] });
+  assert.equal(skipped.length, iron.length - 1);
+  const picked = selectWorldNodes(nodes, { mode: "pick", on: [iron[0].id, iron[1].id], resources: [] });
+  assert.equal(picked.length, 2);
+
+  // a plan for only oil: every outpost carries oil, and the total is the oil limit
+  const oil = planWorldMining(data, selectWorldNodes(nodes, { resources: ["Desc_LiquidOil_C"] }), {});
+  assert.deepEqual(Object.keys(oil.resources), ["Desc_LiquidOil_C"]);
+  assert.ok(Math.abs(oil.resources.Desc_LiquidOil_C - data.resources.Desc_LiquidOil_C.limit) < 1);
+  assert.ok(oil.outposts.every((o) => o.mode === "train"));
+  // two picked nodes give a small plan
+  const small = planWorldMining(data, picked, {});
+  assert.equal(small.counts.nodes, 2);
+  assert.throws(() => planWorldMining(data, [], {}), /No nodes selected/);
 });

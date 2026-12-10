@@ -1,13 +1,13 @@
 import { solvePlan, defaultRecipeSet, allRecipeSet } from "./planner.js";
-import { planLogistics, WORLD, PURITY } from "./logistics.js";
+import { planLogistics, nodeCapacity, WORLD, PURITY } from "./logistics.js";
 import { MapView, RESOURCE_COLORS, MODE_COLORS, modeName, fmt } from "./map.js";
 import { DESIGNERS, planBlueprints, placementPlan, toBlueprint, writeBlueprintFiles, blueprintName, zip } from "./blueprint.js";
 import { drawPlacement, drawModule, drawStation } from "./bpview.js";
-import { planWorldMining, stationVariants, WORLD_CENTRE } from "./worldmine.js";
+import { planWorldMining, stationVariants, selectWorldNodes, WORLD_CENTRE } from "./worldmine.js";
 import { buildStation } from "./blueprint.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
-import { setImages, icon, installFallback, mapImage, buildingId } from "./icons.js";
+import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } from "./icons.js";
 import { buildGuide, guideText, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 
@@ -50,8 +50,10 @@ const state = {
   factoryName: "HQ",
   designer: "mk3",
   planMode: "factory",
-  world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null },
+  world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null, sel: { mode: "filter", resources: null, purities: null, off: [], on: [] } },
+  mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true },
 };
+const WORLD_DEFAULT = JSON.parse(JSON.stringify(state.world));
 let worldPlan = null;
 
 /* ---------- persistence ---------- */
@@ -69,14 +71,22 @@ function load() {
     delete saved.nodes;
   }
   Object.assign(state, saved);
+  fixWorldState();
   if (location.hash.startsWith("#plan=")) {
     try {
       const shared = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6)))));
       Object.assign(state, shared, { apiKey: state.apiKey, rememberKey: state.rememberKey });
       history.replaceState(null, "", location.pathname);
+      fixWorldState();
     } catch { /* bad link */ }
   }
 }
+function fixWorldState() {
+  state.world = { ...JSON.parse(JSON.stringify(WORLD_DEFAULT)), ...(state.world || {}) };
+  state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
+  state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, ...(state.mapOpts || {}) };
+}
+
 function shareLink() {
   const { apiKey, rememberKey, item, machine, hintSeen, ...rest } = state;
   return `${location.origin}${location.pathname}#plan=${btoa(unescape(encodeURIComponent(JSON.stringify(rest))))}`;
@@ -115,8 +125,11 @@ async function boot() {
   $("#node-res").innerHTML = Object.keys(data.resources).filter((r) => r !== "Desc_Water_C")
     .map((r) => `<option value="${r}">${esc(data.items[r].name)}</option>`).join("");
 
-  map = new MapView($("#map"), { onClick: onMapClick, onHover: onMapHover });
+  map = new MapView($("#map"), { onClick: onMapClick, onHover: onMapHover, onBox: onMapBox, onView: placePopup });
   map.setMapImage(mapImage());
+  bindMapStyle();
+  bindSearch();
+  if (new URLSearchParams(location.search).has("debug")) window.smd = { map, state, get lg() { return lg; }, get worldPlan() { return worldPlan; } };
 
   bindInputs();
   renderQuick();
@@ -178,12 +191,15 @@ function bindInputs() {
     if (r.value === "custom") setTool("site");
     save();
   }));
-  $("#hub-name").addEventListener("change", (e) => { state.world.hubName = e.target.value.trim() || "HUB"; save(); if (worldPlan) planWorld(); });
+  $("#hub-name").addEventListener("change", (e) => { state.world.hubName = e.target.value.trim() || "HUB"; save(); if (worldPlan) planWorld(true); });
+  bindWorldSel();
 
   $$(".maptools [data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool)));
-  $("#zoom-in").addEventListener("click", () => map.zoom(1.4));
-  $("#zoom-out").addEventListener("click", () => map.zoom(1 / 1.4));
+  $("#zoom-in").addEventListener("click", () => map.zoom(1.6, undefined, undefined, true));
+  $("#zoom-out").addEventListener("click", () => map.zoom(1 / 1.6, undefined, undefined, true));
   $("#zoom-fit").addEventListener("click", () => map.fit());
+  $("#measure-clear").addEventListener("click", () => { map.measure = []; map.draw(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popHit && !e.target.closest("input, textarea, dialog")) closePopup(); });
   $("#layers-btn").addEventListener("click", () => {
     const open = $("#layers").hidden;
     $("#layers").hidden = !open;
@@ -277,6 +293,7 @@ function syncInputs() {
   $(`input[name="hubmode"][value="${state.world.hubMode}"]`).checked = true;
   $("#hub-name").value = state.world.hubName;
   syncHubHint();
+  renderWorldSel();
   setPlanMode(state.planMode, true);
 }
 
@@ -308,7 +325,7 @@ function hubPoint() {
   return null;
 }
 
-function planWorld() {
+function planWorld(quiet = false) {
   if (state.world.hubMode === "custom" && !state.world.hub) {
     showSub("world");
     $("#sub-world").innerHTML = '<p class="warn">Place the hub first: choose Place hub on the map and click where you want it.</p>';
@@ -317,7 +334,15 @@ function planWorld() {
   }
   state.hintSeen = true;
   $("#first-hint").hidden = true;
-  worldPlan = planWorldMining(data, plannableNodes(), {
+  const picked = worldNodesPicked();
+  if (!picked.length) {
+    worldPlan = null; worldBp = null;
+    showSub("world");
+    $("#sub-world").innerHTML = '<p class="warn">No nodes are chosen. Tick at least one resource, or pick nodes on the map.</p>';
+    updateMap();
+    return;
+  }
+  worldPlan = planWorldMining(data, picked, {
     modes: { train: state.world.train, drone: state.world.drone },
     hub: hubPoint(),
     minerTier: state.minerTier,
@@ -328,9 +353,101 @@ function planWorld() {
   renderWorld();
   showSub("world");
   updateMap();
+  if (quiet) return;
   map.frame([worldPlan.hub, ...worldPlan.outposts], 40);
   map.onReveal = null;
   map.playReveal(3200);
+}
+
+/* ---------- world mining: which nodes ---------- */
+const FLUID_RES = ["Desc_LiquidOil_C", "Desc_NitrogenGas_C"];
+function mineableResources() {
+  return Object.keys(data.resources).filter((r) => r !== "Desc_Water_C" && worldNodes.some((n) => n.resource === r));
+}
+function worldNodesPicked() {
+  return selectWorldNodes(plannableNodes(), state.world.sel);
+}
+function worldPickedSet() {
+  return new Set(worldNodesPicked().map((n) => n.id));
+}
+/** Add or skip one node in world mining. */
+function toggleWorldNode(node, want = null) {
+  const sel = state.world.sel;
+  const inNow = worldPickedSet().has(node.id);
+  const on = want ?? !inNow;
+  if (on === inNow) return;
+  if (sel.mode === "pick") sel.on = on ? [...sel.on, node.id] : sel.on.filter((x) => x !== node.id);
+  else if (on) {
+    sel.off = sel.off.filter((x) => x !== node.id);
+    // a node of an unticked resource or purity: tick it back on by moving to "pick" would surprise; add the filters instead
+    if (sel.resources && !sel.resources.includes(node.resource)) {
+      sel.resources = [...sel.resources, node.resource];
+      sel.off = [...new Set([...sel.off, ...allNodes().filter((n) => n.resource === node.resource && n.id !== node.id).map((n) => n.id)])];
+    }
+    if (sel.purities && !sel.purities.includes(node.purity)) {
+      sel.purities = [...sel.purities, node.purity];
+      sel.off = [...new Set([...sel.off, ...allNodes().filter((n) => n.purity === node.purity && n.id !== node.id).map((n) => n.id)])];
+    }
+  } else sel.off = [...sel.off, node.id];
+}
+let replanTimer = 0;
+function worldSelectionChanged() {
+  save();
+  renderWorldSel();
+  if (map) { map.pickSet = worldPickedSet(); map.draw(); }
+  if (worldPlan) { clearTimeout(replanTimer); replanTimer = setTimeout(() => planWorld(true), 250); }
+  else updateMap();
+}
+function renderWorldSel() {
+  const sel = state.world.sel;
+  $(`input[name="wsel"][value="${sel.mode}"]`).checked = true;
+  $("#w-filter").hidden = sel.mode === "pick";
+  const picked = worldNodesPicked();
+  const count = {};
+  for (const n of picked) count[n.resource] = (count[n.resource] || 0) + 1;
+  const total = {};
+  for (const n of allNodes()) if (n.resource !== "Desc_Water_C") total[n.resource] = (total[n.resource] || 0) + 1;
+  $("#w-res").innerHTML = mineableResources().map((r) => {
+    const on = !sel.resources || sel.resources.includes(r);
+    return `<button type="button" class="wr" data-r="${r}" aria-pressed="${on}" title="${esc(itemName(data, r))}: ${count[r] || 0} of ${total[r] || 0} nodes">${icon(r, 26)}<span>${esc(shortName2(r))}</span><small>${count[r] || 0}/${total[r] || 0}</small></button>`;
+  }).join("");
+  $$("[data-wpur]").forEach((c) => { c.checked = !sel.purities || sel.purities.includes(c.dataset.wpur); });
+  const nTotal = Object.values(total).reduce((a, b) => a + b, 0);
+  $("#w-sel-sum").innerHTML = picked.length
+    ? `<b>${picked.length}</b> of ${nTotal} nodes chosen${sel.mode === "filter" && sel.off.length ? `, ${sel.off.length} skipped by hand` : ""}.`
+    : `<b>No nodes chosen.</b> ${sel.mode === "pick" ? "Click nodes on the map to pick them." : "Tick a resource."}`;
+  $("#w-res").querySelectorAll(".wr").forEach((b) => b.addEventListener("click", () => {
+    const r = b.dataset.r;
+    const cur = sel.resources || mineableResources();
+    sel.resources = cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r];
+    if (sel.resources.length === mineableResources().length) sel.resources = null;
+    worldSelectionChanged();
+  }));
+}
+function bindWorldSel() {
+  const sel = () => state.world.sel;
+  $$('input[name="wsel"]').forEach((r) => r.addEventListener("change", () => {
+    const s = sel();
+    if (r.value === "pick" && !s.on.length) s.on = worldNodesPicked().length < 60 ? worldNodesPicked().map((n) => n.id) : [];
+    s.mode = r.value;
+    worldSelectionChanged();
+  }));
+  $$("[data-wres]").forEach((b) => b.addEventListener("click", () => {
+    const s = sel();
+    const all = mineableResources();
+    s.resources = { all: null, none: [], ores: all.filter((r) => !FLUID_RES.includes(r)), fluids: all.filter((r) => FLUID_RES.includes(r)) }[b.dataset.wres];
+    worldSelectionChanged();
+  }));
+  $$("[data-wpur]").forEach((c) => c.addEventListener("change", () => {
+    const s = sel();
+    const on = $$("[data-wpur]").filter((x) => x.checked).map((x) => x.dataset.wpur);
+    s.purities = on.length === 3 ? null : on;
+    worldSelectionChanged();
+  }));
+  $("#w-sel-reset").addEventListener("click", () => {
+    state.world.sel = JSON.parse(JSON.stringify(WORLD_DEFAULT.sel));
+    worldSelectionChanged();
+  });
 }
 
 let worldBp = null; // station variants with built blueprints
@@ -396,7 +513,7 @@ function renderWorld() {
       ${variants.slice(0, 12).map((v, i) => `<figure class="stfig"><canvas class="stprev" data-v="${i}"></canvas><figcaption><b>${esc(stationName(v))}</b><br>${v.platforms.length} platforms, ${Math.ceil(v.st.size.x / 100)}×${Math.ceil(v.st.size.y / 100)} m${v.st.oversized ? " (bigger than any designer)" : ""}. Use for: ${v.uses.slice(0, 4).map((u) => esc(u.name)).join(", ")}${v.uses.length > 4 ? ` and ${v.uses.length - 4} more` : ""}.</figcaption></figure>`).join("")}
       ${variants.length > 12 ? `<p class="fine">${variants.length - 12} more layouts are in the download.</p>` : ""}` : "<p class=\"empty\">No train stations: drones only.</p>") : '<p class="warn">Blueprint data could not be loaded.</p>'}
     <h3>Outposts (${w.outposts.length})</h3>
-    ${w.outposts.map((o) => `<details class="outpost ${o.mode}"><summary>${Object.keys(o.items).map((i) => icon(i, 20)).join("")}<b>${o.id}</b> ${esc(o.label)}<small>${o.mode === "train" ? `Train, ${(o.railPath / 1000).toFixed(1)} km` : `Drone, ${(o.direct / 1000).toFixed(1)} km`}</small></summary>
+    ${w.outposts.map((o) => `<details class="outpost ${o.mode}" id="wo-${o.id}"><summary>${Object.keys(o.items).map((i) => icon(i, 20)).join("")}<b>${o.id}</b> ${esc(o.label)}<small>${o.mode === "train" ? `Train, ${(o.railPath / 1000).toFixed(1)} km` : `Drone, ${(o.direct / 1000).toFixed(1)} km`}</small></summary>
       <p>${esc(o.reason)} ${Object.entries(o.items).map(([i, v]) => `${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}`).join(", ")} from ${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}.</p>
       ${o.mode === "train"
         ? `<p>Station "${esc(o.names.load)}" with ${o.platforms.length} platform${o.platforms.length > 1 ? "s" : ""} (${o.platforms.map((p) => `${shortName2(p.res)}${p.fluid ? " fluid" : ""}`).join(", ")}). At ${esc(w.hubName)}: "${esc(o.names.unload)}". ${o.trains} train${o.trains > 1 ? "s" : ""} named "${esc(o.names.train)}", each locomotive + ${o.platforms.length} cars + locomotive; round trip about ${Math.round(o.trip)} s.</p>`
@@ -405,7 +522,7 @@ function renderWorld() {
   $("#w-bp-all")?.addEventListener("click", (e) => downloadStations(e.target));
   if (!$("#sub-world").hidden) drawWorldCanvases();
 }
-function shortName2(r) { return itemName(data, r).replace(/ Ore$/, ""); }
+function shortName2(r) { return itemName(data, r).replace(/ (Ore|Gas)$/, "").replace(/^Raw /, ""); }
 function drawWorldCanvases() {
   const v = worldVariants();
   $$(".stprev").forEach((c) => drawStation(c, v[+c.dataset.v].st));
@@ -1043,13 +1160,26 @@ function showAdvice(a) {
 
 /* ---------- map ---------- */
 function setTool(t) {
+  if (t !== "select") closePopup();
   map.tool = t;
   $$(".maptools [data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === t));
   $("#node-opts").hidden = t !== "node";
+  $("#measure-opts").hidden = t !== "measure";
   $("#map").className = `tool-${t}`;
+  if (t !== "measure" && map.measure.length) { map.measure = []; map.draw(); }
+  const hints = {
+    box: state.planMode === "world" ? "Drag over nodes to mine them. Hold Alt or Shift to skip them instead." : "Drag over nodes to let the planner use them. Hold Alt or Shift to exclude them.",
+    measure: "Click points to measure. Double-click removes the last point; right-click or Esc clears.",
+    site: state.planMode === "world" ? "Click where the hub should go." : "Click where the factory should go.",
+    node: "Click the map to add a custom node.",
+  };
+  const h = $("#tool-hint");
+  h.textContent = hints[t] || "";
+  h.hidden = !hints[t];
 }
 
-function onMapClick(w, node, siteHit) {
+/* ---------- clicking the map ---------- */
+function onMapClick(w, hit, p, e) {
   if (map.tool === "node") {
     if (w.x < WORLD.minX || w.x > WORLD.maxX || w.y < WORLD.minY || w.y > WORLD.maxY) return;
     state.customNodes.push({ id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, resource: $("#node-res").value, purity: $("#node-purity").value, kind: "node", x: Math.round(w.x), y: Math.round(w.y), custom: true });
@@ -1074,9 +1204,44 @@ function onMapClick(w, node, siteHit) {
     setTool("select");
     return;
   }
-  if (node) { map.selected = node; map.draw(); renderNodesTab(); showSub("nodes"); return; }
-  if (siteHit && lg) { showSub("platform"); return; }
-  if (map.selected) { map.selected = null; map.draw(); renderNodesTab(); }
+  if (map.tool === "box") return;
+  if (!hit) { closePopup(); if (map.selected) { map.selected = null; renderNodesTab(); map.draw(); } return; }
+  if (hit.type === "node") {
+    map.selected = hit.data;
+    // world mining: in "pick" mode, or with Shift/Ctrl, a click adds or skips the node
+    if (state.planMode === "world" && (state.world.sel.mode === "pick" || e?.shiftKey || e?.ctrlKey || e?.metaKey)) {
+      toggleWorldNode(hit.data);
+      worldSelectionChanged();
+      flash(`${itemName(data, hit.data.resource)} node ${worldPickedSet().has(hit.data.id) ? "added" : "skipped"}.`);
+    }
+    renderNodesTab();
+  }
+  openPopup(hit, w);
+}
+
+/** Box select: mine/use or skip/exclude every visible node inside. */
+function onMapBox(rect, remove) {
+  const inside = allNodes().filter((n) => n.resource !== "Desc_Water_C" && map.visible(n) && n.x >= rect.minX && n.x <= rect.maxX && n.y >= rect.minY && n.y <= rect.maxY);
+  if (!inside.length) return;
+  if (state.planMode === "world") {
+    for (const n of inside) toggleWorldNode(n, !remove);
+    worldSelectionChanged();
+    flash(`${inside.length} node${inside.length > 1 ? "s" : ""} ${remove ? "skipped" : "added"}.`);
+  } else {
+    const ids = new Set(inside.map((n) => n.id));
+    state.excluded = remove ? [...new Set([...state.excluded, ...ids])] : state.excluded.filter((x) => !ids.has(x));
+    save();
+    flash(`${inside.length} node${inside.length > 1 ? "s" : ""} ${remove ? "excluded" : "included"}.`);
+    if (plan) design(); else { renderNodesTab(); updateMap(); }
+  }
+}
+
+function flash(text) {
+  const el = $("#map-flash");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => { el.hidden = true; }, 2200);
 }
 
 function nodeKind(n) {
@@ -1084,12 +1249,19 @@ function nodeKind(n) {
   return n.kind === "well" ? "Resource well satellite" : data.items[n.resource]?.liquid ? "Oil node" : "Miner node";
 }
 
-function onMapHover(w, node, p) {
+/** What a node gives at your miner tier and clock. */
+function nodeOutput(n) {
+  const liquid = !!data.items[n.resource]?.liquid;
+  return nodeCapacity(data, n, state.minerTier, state.maxClock, liquid);
+}
+
+function onMapHover(w, hit, p) {
   const tip = $("#tooltip");
   const inside = w && w.x >= WORLD.minX && w.x <= WORLD.maxX && w.y >= WORLD.minY && w.y <= WORLD.maxY;
   $("#coords").textContent = inside ? `x ${Math.round(w.x)} m, y ${Math.round(w.y)} m` : "";
-  if (!node || !p) { tip.hidden = true; tipNode = null; return; }
-  if (tipNode !== node) { tipNode = node; fillTip(tip, node); }
+  if (!hit || !p || (popHit && popHit.type === hit.type && popHit.key === hit.key)) { tip.hidden = true; tipKey = null; return; }
+  const key = `${hit.type}:${hit.key}`;
+  if (tipKey !== key) { tipKey = key; fillTip(tip, hit); }
   tip.hidden = false;
   const wrap = $(".mapwrap").getBoundingClientRect();
   const x = Math.min(p.x + 16, wrap.width - tip.offsetWidth - 8);
@@ -1098,30 +1270,405 @@ function onMapHover(w, node, p) {
   tip.style.top = `${y}px`;
 }
 
-let tipNode = null;
-function fillTip(tip, node) {
-  const used = map.used.get(node.id);
-  const excluded = state.excluded.includes(node.id);
-  tip.innerHTML = `${icon(node.resource, 32, { eager: true })}<b>${esc(itemName(data, node.resource))}, ${node.purity}</b>
-    <span>${nodeKind(node)}${node.z !== undefined ? `, height ${node.z} m` : ""}</span>
-    ${used ? `<span>Used: ${esc(data.extractors[used.extractor].name)} at ${Math.round(used.clock * 100)}%, ${fmt(used.rate)}/min</span>` : ""}
-    ${excluded ? "<span>Excluded from plans</span>" : ""}
-    <span>Click to select</span>`;
+let tipKey = null;
+function fillTip(tip, hit) {
+  const t = (img, title, ...lines) => { tip.innerHTML = `${img}<b>${title}</b>${lines.filter(Boolean).map((l) => `<span>${l}</span>`).join("")}`; };
+  if (hit.type === "node") {
+    const node = hit.data;
+    const used = map.used.get(node.id);
+    const world = state.planMode === "world";
+    const picked = world && map.pickSet?.has(node.id);
+    t(icon(node.resource, 32, { eager: true }), `${esc(itemName(data, node.resource))}, ${node.purity}`,
+      `${nodeKind(node)}${node.z !== undefined ? `, height ${node.z} m` : ""}`,
+      used ? `Used: ${esc(data.extractors[used.extractor].name)} at ${Math.round(used.clock * 100)}%, ${fmt(used.rate)}/min` : `Up to ${fmt(nodeOutput(node).cap)}/min with your miners`,
+      state.excluded.includes(node.id) ? "Excluded from plans" : "",
+      world ? (picked ? "Mined" : "Skipped") + (state.world.sel.mode === "pick" ? ": click to change" : ": Shift-click to change, click for details") : "Click for details");
+  } else if (hit.type === "route") {
+    const r = lg.routes.find((x) => x.from === hit.key);
+    if (!r) { tip.innerHTML = ""; return; }
+    const mode = r.chosen || r.best.mode;
+    t(Object.keys(r.items).slice(0, 3).map((i) => icon(i, 22)).join(""), `Outpost ${esc(r.from)}: ${modeName(mode)}`,
+      `${Object.entries(r.items).map(([i, v]) => `${fmt(v)}/min ${esc(shortName2(i))}`).join(", ")}`, `${(r.distance / 1000).toFixed(2)} km to the factory`, "Click for the route");
+  } else if (hit.type === "station") {
+    const d = hit.data;
+    t(icon(buildingId(stationBuilding(d.route.mode)), 30), esc(d.name || "Station"), `${stationBuilding(d.route.mode)} at the ${d.end === "factory" ? "factory" : `outpost ${esc(d.route.id)}`}`, "Click to copy the name and more");
+  } else if (hit.type === "factory") {
+    t(icon("bld:Foundation 4m (FICSIT)", 30), esc(state.factoryName || "HQ"), lg ? `${bp?.placement ? `${bp.placement.side}×${bp.placement.side} m` : `${lg.platform.side}×${lg.platform.side} m`}, ${plan.steps.reduce((a, x) => a + x.count, 0)} machines` : "", "Click for the factory");
+  } else if (hit.type === "woutpost") {
+    const o = hit.data;
+    t(Object.keys(o.items).slice(0, 3).map((i) => icon(i, 22)).join(""), `Outpost ${esc(o.id)}: ${o.mode === "train" ? "Train" : "Drones"}`,
+      Object.entries(o.items).map(([i, v]) => `${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(shortName2(i))}`).join(", "),
+      `${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}, ${((o.mode === "train" ? o.railPath : o.direct) / 1000).toFixed(1)} km`, "Click for the outpost");
+  } else if (hit.type === "rail") {
+    const info = railInfo(hit.key);
+    t(icon("bld:Railway", 30), `Railway, ${fmt(hit.data.length)} m`, `${info.trains} train${info.trains === 1 ? "" : "s"} use it, to ${info.outposts.length} outpost${info.outposts.length === 1 ? "" : "s"}`, "Click for details");
+  } else if (hit.type === "hub") {
+    t(icon("bld:Train Station", 30), esc(worldPlan.hubName), `${worldPlan.counts.hubStations} train stations, ${worldPlan.counts.dronePorts / 2} drone ports`, "Click for the hub");
+  }
+}
+
+function stationBuilding(mode) {
+  return { train: "Train Station", truck: "Truck Station", drone: "Drone Port" }[mode] || "Train Station";
+}
+
+/** Outposts and trains beyond one rail segment (towards the outposts). */
+function railInfo(idx) {
+  const edges = worldPlan.network.edges;
+  const kids = new Map();
+  for (const e of edges) { if (!kids.has(e.a)) kids.set(e.a, []); kids.get(e.a).push(e.b); }
+  const outposts = [];
+  const stack = [edges[idx].b];
+  while (stack.length) { const p = stack.pop(); if (p.id) outposts.push(p); stack.push(...(kids.get(p) || [])); }
+  const trains = outposts.reduce((a, o) => a + (o.trains || 0), 0);
+  const perMin = outposts.reduce((a, o) => a + Object.values(o.items).reduce((x, y) => x + y, 0), 0);
+  const trips = outposts.reduce((a, o) => a + (o.trains || 0) * (3600 / (o.trip || 3600)), 0);
+  return { outposts, trains, perMin, tripsPerHour: trips };
+}
+
+/* ---------- popups ---------- */
+let popHit = null;
+function openPopup(hit, w) {
+  popHit = { ...hit, anchor: popupAnchor(hit, w) };
+  map.focus = { type: hit.type, key: hit.key };
+  $("#tooltip").hidden = true;
+  renderPopup();
+  map.draw();
+}
+function closePopup() {
+  if (!popHit) return;
+  popHit = null;
+  map.focus = null;
+  $("#popup").hidden = true;
+  map.draw();
+}
+function popupAnchor(hit, w) {
+  if (hit.type === "node") return { x: hit.data.x, y: hit.data.y };
+  if (hit.type === "factory") return state.site;
+  if (hit.type === "hub") return worldPlan.hub;
+  if (hit.type === "woutpost") return { x: hit.data.x, y: hit.data.y };
+  if (hit.type === "route") { const r = lg.routes.find((x) => x.from === hit.key); return r ? r.fromXY : w; }
+  return { x: w.x, y: w.y };
+}
+function placePopup() {
+  const el = $("#popup");
+  if (!popHit || el.hidden) return;
+  const s = map.toScreen(popHit.anchor);
+  const W = el.offsetWidth, H = el.offsetHeight;
+  const wrap = $(".mapwrap");
+  const maxX = wrap.clientWidth - W - 8, maxY = wrap.clientHeight - H - 8;
+  let x = s.x + 18, y = s.y - H / 2;
+  if (x > maxX) x = s.x - W - 18;
+  x = Math.max(8, Math.min(maxX, x));
+  y = Math.max(54, Math.min(maxY, y));
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  el.classList.toggle("offscreen", s.x < -40 || s.y < -40 || s.x > wrap.clientWidth + 40 || s.y > wrap.clientHeight + 40);
+}
+
+function renderPopup() {
+  const el = $("#popup");
+  if (!popHit) { el.hidden = true; return; }
+  const h = popHit;
+  let html = "";
+  const actions = [];
+  const act = (id, label, cls = "") => actions.push(`<button class="btn small ${cls}" data-pa="${id}">${label}</button>`);
+  const statRow = (pairs) => `<dl class="pstats">${pairs.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+  if (h.type === "node") {
+    const n = allNodes().find((x) => x.id === h.key) || h.data;
+    const used = map.used.get(n.id);
+    const out = nodeOutput(n);
+    const world = state.planMode === "world";
+    const picked = world && map.pickSet?.has(n.id);
+    const excluded = state.excluded.includes(n.id);
+    const wo = world && worldPlan?.outposts.find((o) => o.extraction.some((e) => e.node.id === n.id));
+    html = `<header class="phead">${icon(n.resource, 44, { eager: true })}<div><h4>${esc(itemName(data, n.resource))}</h4>
+        <p><span class="pur-badge ${n.purity}">${n.purity}</span> ${nodeKind(n)}</p></div></header>
+      ${statRow([
+        ["Position", `x ${n.x}, y ${n.y}${n.z !== undefined ? `, z ${n.z}` : ""} m`],
+        ["Best output", `${fmt(out.cap)}${data.items[n.resource].liquid ? " m³" : ""}/min (${esc(data.extractors[out.extractor]?.name || "")}, ${Math.round(Math.min(state.maxClock, out.cap / out.base) * 100)}%)`],
+        used && ["In the plan", `${fmt(used.rate)}/min at ${Math.round(used.clock * 100)}%`],
+        wo && ["Outpost", `${esc(wo.id)} (${wo.mode === "train" ? "train" : "drones"})`],
+      ])}
+      ${world ? `<p class="pstate ${picked ? "on" : "off"}">${picked ? "Mined in this plan." : "Skipped."}</p>` : excluded ? '<p class="pstate off">Excluded from plans.</p>' : ""}`;
+    if (world) act("toggle-world", picked ? "Skip this node" : "Mine this node", "accent");
+    else act("toggle-ex", excluded ? "Include in plans" : "Exclude from plans");
+    if (!world) act("site-here", "Build the factory here");
+    if (world) act("hub-here", "Put the hub here");
+    act("item", "About this resource", "ghost");
+    if (wo) act("outpost", `Outpost ${wo.id}`, "ghost");
+  } else if (h.type === "route") {
+    const r = lg.routes.find((x) => x.from === h.key);
+    const g = guide?.routes.find((x) => x.id === h.key);
+    if (!r) { closePopup(); return; }
+    const mode = r.chosen || r.best.mode;
+    const chosen = r.options.find((o) => o.mode === mode);
+    html = `<header class="phead">${icon(buildingId(vehicleOf(mode)), 44, { eager: true })}<div><h4>Outpost ${esc(r.from)}</h4><p>${modeDot(mode)}${modeName(mode)} to the factory</p></div></header>
+      <div class="pitems">${Object.entries(r.items).map(([i, v]) => `<span class="ioi">${icon(i, 24)} <b>${fmt(v)}</b>${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}</span>`).join("")}</div>
+      ${statRow([
+        ["Distance", `${(r.distance / 1000).toFixed(2)} km${g ? `, ${g.rise >= 0 ? "+" : ""}${g.rise} m height` : ""}`],
+        chosen && ["Needs", esc(chosen.detail)],
+        ["Nodes", `${lg.outposts.find((o) => o.id === r.from)?.extraction.length ?? "?"}`],
+      ].filter((x) => x && x[1]))}
+      <p class="plabel">Move it by</p>
+      <div class="pmodes">${r.options.map((o) => `<button class="pmode ${o.mode === mode ? "on" : ""}" data-pmode="${o.mode}" title="${esc(o.detail)}">${icon(buildingId(vehicleOf(o.mode)), 26)}<span>${modeName(o.mode)}</span><small>effort ${Math.round(o.effort)}</small></button>`).join("")}</div>`;
+    act("open-route", "Build steps and parts", "accent");
+    act("zoom-route", "Zoom to route", "ghost");
+  } else if (h.type === "station") {
+    const d = h.data;
+    const b = stationBuilding(d.route.mode);
+    html = `<header class="phead">${icon(buildingId(b), 44, { eager: true })}<div><h4>${esc(d.name || b)}</h4><p>${b} at the ${d.end === "factory" ? "factory" : `outpost ${esc(d.route.id)}`}</p></div></header>
+      ${statRow([
+        d.route.platforms?.length && ["Platforms", `${d.route.platforms.length} (${d.route.platforms.map((p) => esc(p.kind || p.item ? shortName2(p.item || "") : "")).filter(Boolean).join(", ") || "see the route"})`],
+        ["Load or unload", d.end === "factory" ? "Unload" : "Load"],
+      ].filter(Boolean))}
+      ${galleryHtml(buildingId(b), { max: 4, title: "How it looks in game" })}`;
+    act("copy-name", "Copy name", "accent");
+    act("open-route", "Route details", "ghost");
+  } else if (h.type === "factory") {
+    const machines = plan ? plan.steps.reduce((a, x) => a + x.count, 0) : 0;
+    const side = bp?.placement?.side || lg?.platform.side || 0;
+    const floors = bp?.placement?.floors.length || lg?.platform.floors.length || 1;
+    html = `<header class="phead">${icon("bld:Foundation 4m (FICSIT)", 44, { eager: true })}<div><h4>${esc(state.factoryName || "HQ")}</h4><p>Your factory</p></div></header>
+      ${plan ? `<div class="pitems">${Object.entries(plan.machinesByType).map(([m, n]) => `<span class="ioi">${icon(m, 24)} <b>${n}×</b> ${esc(data.machines[m].name)}</span>`).join("")}</div>
+      ${statRow([["Size", `${side}×${side} m, ${floors} floor${floors > 1 ? "s" : ""}`], ["Machines", machines], ["Power", `${fmt(lg.power.total)} MW`], ["Position", `x ${Math.round(state.site.x)}, y ${Math.round(state.site.y)} m`]])}` : "<p>Add what you want to make, then press Design my factory.</p>"}`;
+    if (plan) { act("blueprints", "Blueprints", "accent"); act("machines", "Machines", "ghost"); }
+    act("move-site", "Move factory", "ghost");
+    act("zoom-here", "Zoom in", "ghost");
+  } else if (h.type === "woutpost") {
+    const o = worldPlan.outposts.find((x) => x.id === h.key) || h.data;
+    const train = o.mode === "train";
+    html = `<header class="phead">${icon(buildingId(train ? "Electric Locomotive" : "Drone"), 44, { eager: true })}<div><h4>Outpost ${esc(o.id)}</h4><p>${modeDot(o.mode)}${train ? "Train" : "Drones"} to ${esc(worldPlan.hubName)}</p></div></header>
+      <div class="pitems">${Object.entries(o.items).map(([i, v]) => `<span class="ioi">${icon(i, 24)} <b>${fmt(v)}</b>${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}</span>`).join("")}</div>
+      ${statRow([
+        ["Nodes", `${o.extraction.length} (${["pure", "normal", "impure"].map((p) => { const c = o.extraction.filter((e) => e.node.purity === p).length; return c ? `${c} ${p}` : ""; }).filter(Boolean).join(", ")})`],
+        train ? ["Rail", `${(o.railPath / 1000).toFixed(1)} km to the hub, round trip ${Math.round(o.trip)} s`] : ["Flight", `${(o.direct / 1000).toFixed(1)} km, round trip ${Math.round(o.trip)} s`],
+        train ? ["Trains", `${o.trains} × (2 locomotives + ${o.platforms.length} car${o.platforms.length > 1 ? "s" : ""})`] : ["Drones", `${o.drones}, ${o.drones} port${o.drones > 1 ? "s" : ""} at each end`],
+        train && ["Platforms", o.platforms.map((p) => `${shortName2(p.res)}${p.fluid ? " (fluid)" : ""}`).join(", ")],
+        ["Miner power", `${fmt(o.extraction.reduce((a, e) => a + data.extractors[e.extractor].power * Math.pow(e.clock, 1.321929), 0))} MW`],
+      ].filter(Boolean))}
+      <p class="plabel">Names</p>
+      <div class="names">${Object.entries(o.names).map(([k, v]) => `<button class="name-chip" data-pcopy="${esc(v)}">${icon(buildingId(k === "train" ? "Electric Locomotive" : train ? "Train Station" : "Drone Port"), 20)}<span><small>${k === "load" ? "here" : k === "unload" ? `at ${esc(worldPlan.hubName)}` : "train"}</small>${esc(v)}</span></button>`).join("")}</div>`;
+    act("skip-outpost", "Skip this outpost", "");
+    if (train && T) act("outpost-bp", "Station blueprints", "accent");
+    act("outpost-list", "Show in list", "ghost");
+  } else if (h.type === "rail") {
+    const info = railInfo(h.key);
+    const e = h.data;
+    const busy = info.tripsPerHour;
+    html = `<header class="phead">${icon("bld:Railway", 44, { eager: true })}<div><h4>Railway</h4><p>Double track, part of the main line</p></div></header>
+      ${statRow([
+        ["Length", `${fmt(e.length)} m (${fmt(e.length * 2)} m of track)`],
+        ["Leads to", info.outposts.map((o) => esc(o.id)).join(", ")],
+        ["Traffic", `${info.trains} train${info.trains === 1 ? "" : "s"}, about ${Math.round(busy)} passes an hour each way`],
+        ["Carries", `${fmt(info.perMin)} items and m³ a minute`],
+        ["Signals", busy > 40 ? `Busy: block signals every ${Math.max(150, Math.round(e.length / Math.ceil(busy / 20) / 50) * 50)} m and path signals at every junction.` : "Path signals at junctions; one block signal every 400 m is plenty."],
+      ])}
+      ${galleryHtml("bld:Railway", { max: 4, title: "Railway tips from the wiki" })}`;
+    act("zoom-rail", "Zoom to segment", "ghost");
+  } else if (h.type === "hub") {
+    const w = worldPlan;
+    const res = Object.entries(w.resources).sort(([, a], [, b]) => b - a);
+    html = `<header class="phead">${icon("bld:Train Station", 44, { eager: true })}<div><h4>${esc(w.hubName)}</h4><p>Where everything arrives</p></div></header>
+      <div class="pitems">${res.map(([i, v]) => `<span class="ioi">${icon(i, 24)} <b>${fmt(v)}</b>${data.items[i].liquid ? " m³" : ""}/min</span>`).join("")}</div>
+      ${statRow([["Train stations", w.counts.hubStations], ["Platforms", w.counts.hubPlatforms], ["Drone ports", w.counts.dronePorts / 2], ["Position", `x ${w.hub.x}, y ${w.hub.y} m`]])}`;
+    if (T && worldVariants().length) act("all-bp", "All station blueprints", "accent");
+    act("move-hub", "Move hub", "ghost");
+    act("world-tab", "World plan", "ghost");
+  }
+  el.innerHTML = `<button class="pclose" data-pa="close" aria-label="Close">×</button>${html}<div class="pactions">${actions.join("")}</div><p class="copy-msg" id="pop-msg" role="status"></p>`;
+  el.hidden = false;
+  placePopup();
+  el.querySelectorAll("[data-pa]").forEach((b) => b.addEventListener("click", () => popupAction(b.dataset.pa, b)));
+  el.querySelectorAll("[data-pmode]").forEach((b) => b.addEventListener("click", () => {
+    state.routeOverrides[h.key] = b.dataset.pmode;
+    lg.routes.find((x) => x.from === h.key).chosen = b.dataset.pmode;
+    save(); renderTransport(); updateMap(); showDesignCard(true); renderPopup();
+  }));
+  el.querySelectorAll("[data-pcopy]").forEach((b) => b.addEventListener("click", () => popCopy(b.dataset.pcopy)));
+}
+
+function vehicleOf(mode) {
+  return { belt: "Conveyor Belt Mk.5", pipe: "Pipeline Mk.2", train: "Electric Locomotive", truck: "Truck", drone: "Drone" }[mode];
+}
+
+async function popCopy(text) {
+  const msg = $("#pop-msg");
+  try { await navigator.clipboard.writeText(text); msg.textContent = `Copied "${text}".`; } catch { msg.textContent = "Your browser blocked the clipboard."; }
+}
+
+function popupAction(a, btn) {
+  const h = popHit;
+  if (!h) return;
+  switch (a) {
+    case "close": closePopup(); break;
+    case "toggle-world": toggleWorldNode(h.data); worldSelectionChanged(); renderPopup(); break;
+    case "toggle-ex": {
+      const id = h.key;
+      state.excluded = state.excluded.includes(id) ? state.excluded.filter((x) => x !== id) : [...state.excluded, id];
+      save();
+      if (plan) design(); else { renderNodesTab(); updateMap(); }
+      renderPopup();
+      break;
+    }
+    case "site-here": state.site = { x: h.data.x, y: h.data.y }; state.autoSite = false; save(); closePopup(); if (state.targets.length) design(); else updateMap(); break;
+    case "hub-here":
+      state.world.hub = { x: h.data.x, y: h.data.y }; state.world.hubMode = "custom";
+      $('input[name="hubmode"][value="custom"]').checked = true; syncHubHint(); save(); closePopup(); planWorld(true); break;
+    case "item": showItem(h.data.resource); break;
+    case "outpost": {
+      const o = worldPlan.outposts.find((x) => x.extraction.some((e) => e.node.id === h.key));
+      if (o) openPopup({ type: "woutpost", key: o.id, data: o }, o);
+      break;
+    }
+    case "open-route": {
+      const id = h.type === "station" ? h.data.route.id : h.key;
+      logiView = "routes"; openRoute = id; showSub("transport"); renderTransport();
+      break;
+    }
+    case "zoom-route": { const r = lg.routes.find((x) => x.from === h.key); map.frame([r.fromXY, r.toXY], 90); break; }
+    case "copy-name": popCopy(h.data.name || ""); break;
+    case "blueprints": showSub("platform"); break;
+    case "machines": showSub("steps"); break;
+    case "move-site": closePopup(); setTool("site"); break;
+    case "move-hub": closePopup(); setTool("site"); break;
+    case "zoom-here": map.flyTo(h.anchor, Math.max(map.view.scale * 2.5, 1.5)); break;
+    case "zoom-rail": map.frame([h.data.a, h.data.b], 90); break;
+    case "skip-outpost": {
+      const o = h.data;
+      for (const e of o.extraction) toggleWorldNode(e.node, false);
+      closePopup();
+      worldSelectionChanged();
+      flash(`Outpost ${o.id} skipped: ${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}.`);
+      break;
+    }
+    case "outpost-bp": {
+      const o = h.data;
+      const list = worldVariants().filter((v) => v.uses.some((u) => u.outpost === o.id))
+        .map((v) => ({ name: stationName(v), st: v.st, desc: `Satismapdesign station for outpost ${o.id}: ${v.load ? "loading" : "unloading"}, ${v.platforms.length} platforms.` }));
+      downloadStations(btn, list, `${state.world.hubName} outpost ${o.id} stations.zip`);
+      break;
+    }
+    case "all-bp": downloadStations(btn); break;
+    case "outpost-list": {
+      showSub("world");
+      const d = $(`#wo-${h.key}`);
+      if (d) { d.open = true; d.scrollIntoView({ block: "center", behavior: "smooth" }); d.classList.add("pulse"); setTimeout(() => d.classList.remove("pulse"), 1600); }
+      break;
+    }
+    case "world-tab": showSub("world"); break;
+  }
+}
+
+/* ---------- map search ---------- */
+function searchIndex() {
+  const out = [];
+  for (const r of mineableResources()) out.push({ kind: "Resource", label: itemName(data, r), icon: r, go: () => {
+    const ns = allNodes().filter((n) => n.resource === r);
+    if (state.hidden.includes(r)) { state.hidden = state.hidden.filter((x) => x !== r); save(); renderChips(); updateMap(); }
+    map.frame(ns, 60);
+    flash(`${ns.length} ${itemName(data, r)} nodes.`);
+  } });
+  if (state.planMode === "world" && worldPlan) {
+    out.push({ kind: "Hub", label: worldPlan.hubName, icon: "bld:Train Station", go: () => { map.flyTo(worldPlan.hub, 1); openPopup({ type: "hub", key: "hub", data: worldPlan }, worldPlan.hub); } });
+    for (const o of worldPlan.outposts) {
+      const go = () => { map.flyTo(o, Math.max(map.view.scale, 0.8)); openPopup({ type: "woutpost", key: o.id, data: o }, o); };
+      out.push({ kind: "Outpost", label: `${o.id} ${o.label}`, icon: Object.keys(o.items)[0], go });
+      for (const n of Object.values(o.names)) out.push({ kind: o.mode === "train" ? "Station" : "Drone port", label: n, icon: o.mode === "train" ? "bld:Train Station" : "bld:Drone Port", go });
+    }
+  }
+  if (state.planMode === "factory" && lg) {
+    if (state.site) out.push({ kind: "Factory", label: state.factoryName || "HQ", icon: "bld:Foundation 4m (FICSIT)", go: () => { map.flyTo(state.site, Math.max(map.view.scale, 1)); openPopup({ type: "factory", key: "factory" }, state.site); } });
+    for (const r of lg.routes) {
+      const go = () => { map.frame([r.fromXY, r.toXY], 90); openPopup({ type: "route", key: r.from, data: r }, r.fromXY); };
+      out.push({ kind: "Outpost", label: `${r.from} ${Object.keys(r.items).map((i) => shortName2(i)).join(", ")}`, icon: Object.keys(r.items)[0], go });
+    }
+    for (const n of guide?.names || []) {
+      const r = lg.routes.find((x) => x.from === n.route);
+      if (r) out.push({ kind: n.kind, label: n.name, icon: buildingId(n.kind === "Storage" ? "Industrial Storage Container" : n.kind === "Train" ? "Electric Locomotive" : n.kind), go: () => { map.frame([r.fromXY, r.toXY], 90); openPopup({ type: "route", key: r.from, data: r }, r.fromXY); } });
+    }
+  }
+  return out;
+}
+function runSearch() {
+  const q = $("#map-search").value.trim().toLowerCase();
+  const list = $("#map-results");
+  if (!q) { list.hidden = true; return; }
+  const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  const hits = m ? [{ kind: "Go to", label: `x ${m[1]}, y ${m[2]} m`, icon: null, go: () => { const p = { x: +m[1], y: +m[2] }; map.measure = []; map.flyTo(p, Math.max(map.view.scale, 1)); } }] : [];
+  const idx = searchIndex();
+  hits.push(...idx.filter((e) => e.label.toLowerCase().startsWith(q)), ...idx.filter((e) => !e.label.toLowerCase().startsWith(q) && (e.label.toLowerCase().includes(q) || e.kind.toLowerCase().includes(q))));
+  searchHits = hits.slice(0, 12);
+  list.innerHTML = searchHits.length ? searchHits.map((e, i) => `<li role="option" data-i="${i}" aria-selected="${i === 0}">${e.icon ? icon(e.icon, 22) : '<span class="ic-blank"></span>'}<span>${esc(e.label)}</span><small>${esc(e.kind)}</small></li>`).join("") : '<li class="empty">Nothing found. Try a resource, outpost letter, station name or "x, y".</li>';
+  list.hidden = false;
+}
+let searchHits = [];
+function bindSearch() {
+  const input = $("#map-search"), list = $("#map-results");
+  input.addEventListener("input", runSearch);
+  input.addEventListener("focus", runSearch);
+  input.addEventListener("keydown", (e) => {
+    const items = [...list.querySelectorAll("li[data-i]")];
+    let i = items.findIndex((li) => li.getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      i = e.key === "ArrowDown" ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+      items.forEach((li, j) => li.setAttribute("aria-selected", j === i));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (searchHits[Math.max(0, i)]) { searchHits[Math.max(0, i)].go(); list.hidden = true; input.blur(); }
+    } else if (e.key === "Escape") { list.hidden = true; input.blur(); }
+  });
+  list.addEventListener("mousedown", (e) => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    e.preventDefault();
+    searchHits[+li.dataset.i].go();
+    list.hidden = true;
+    input.blur();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".mapsearch")) list.hidden = true; });
+}
+
+/* ---------- map style ---------- */
+function bindMapStyle() {
+  const o = state.mapOpts;
+  map.opts = { grid: o.grid, labels: o.labels, icons: o.icons, animate: o.animate };
+  $$('input[name="maplayer"]').forEach((r) => {
+    r.checked = r.value === o.layer;
+    r.addEventListener("change", () => { o.layer = r.value; map.setLayer(r.value); save(); });
+  });
+  for (const k of ["grid", "labels", "icons", "animate"]) {
+    const c = $(`#opt-${k}`);
+    c.checked = o[k];
+    c.addEventListener("change", () => { o[k] = c.checked; map.opts[k] = c.checked; save(); map.draw(); });
+  }
+  map.setLayerInfo("biome", mapImage("biome"));
+  map.setLayer(o.layer);
 }
 
 function updateMap() {
-  tipNode = null;
+  tipKey = null;
   map.nodes = allNodes();
-  const worldOn = state.planMode === "world" && worldPlan;
+  const world = state.planMode === "world";
+  const worldOn = world && worldPlan;
   map.world = worldOn ? worldPlan : null;
-  map.used = new Map(((worldOn ? worldPlan.extraction : lg?.extraction) || []).map((e) => [e.node.id, e]));
+  map.pickSet = world ? worldPickedSet() : null;
+  map.used = new Map(((worldOn ? worldPlan.extraction : !world ? lg?.extraction : null) || []).map((e) => [e.node.id, e]));
   map.excluded = new Set(state.excluded);
   map.hidden = new Set(state.hidden);
   map.onlyUsed = state.onlyUsed;
-  map.logistics = lg;
-  map.site = state.site;
-  map.placement = bp?.placement || null;
-  map.guide = lg ? guide : null;
+  map.logistics = world ? null : lg;
+  map.site = world ? null : state.site;
+  map.placement = world ? null : bp?.placement || null;
+  map.guide = !world && lg ? guide : null;
+  // a popup whose object went away closes
+  if (popHit) {
+    const gone = (popHit.type === "route" && (!lg || world || !lg.routes.some((r) => r.from === popHit.key)))
+      || (["woutpost", "rail", "hub"].includes(popHit.type) && !worldOn)
+      || (popHit.type === "woutpost" && worldOn && !worldPlan.outposts.some((o) => o.id === popHit.key))
+      || (popHit.type === "factory" && world)
+      || (popHit.type === "station" && (world || !lg));
+    if (gone) closePopup(); else renderPopup();
+  }
   map.draw();
 }
 

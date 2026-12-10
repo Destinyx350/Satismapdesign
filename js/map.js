@@ -22,22 +22,37 @@ export const MODE_COLORS = { belt: "#3d7cff", pipe: "#00b4d8", train: "#e5533d",
 const FACTORY = "#ffb547";
 
 export class MapView {
-  constructor(canvas, { onClick, onHover } = {}) {
+  /**
+   * @param canvas the map canvas
+   * @param onClick (worldPoint, hit, screenPoint) for a click without a drag
+   * @param onHover (worldPoint, hit, screenPoint) as the pointer moves
+   * @param onBox (rect in metres, remove) after a box-select drag
+   * @param onView () after every redraw (to keep popups pinned)
+   */
+  constructor(canvas, { onClick, onHover, onBox, onView } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.onClick = onClick;
     this.onHover = onHover;
+    this.onBox = onBox;
+    this.onView = onView;
     this.nodes = [];
     this.used = new Map();
     this.excluded = new Set();
     this.hidden = new Set(); // resources filtered out
+    this.pickSet = null;     // world mining: ids of the chosen nodes
     this.onlyUsed = false;
     this.logistics = null;
     this.site = null;
     this.aiSite = null;
-    this.selected = null;
-    this.hover = null;
-    this.images = { medium: null, full: null };
+    this.selected = null;    // a selected node
+    this.focus = null;       // { type, key } of the object with an open popup
+    this.hover = null;       // hovered node
+    this.hoverHit = null;    // hovered object of any kind
+    this.layer = "map";
+    this.layerInfo = {};
+    this.layerImg = {};      // key -> { medium, full }
+    this.opts = { grid: true, labels: true, icons: true, animate: true };
     this.view = { cx: (WORLD.minX + WORLD.maxX) / 2, cy: (WORLD.minY + WORLD.maxY) / 2, scale: 0.1 };
     this.tool = "select";
     this.world = null;     // world mining plan
@@ -45,29 +60,45 @@ export class MapView {
     this.guide = null;     // logistics guide (station names)
     this.reveal = null;    // design animation { t0, dur }
     this.onReveal = null;
+    this.measure = [];     // measuring points (metres)
+    this.box = null;       // box-select drag (screen)
+    this.hits = [];
     this._p = 1;
+    this.reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
 
-  /** Map picture: a medium image first, the full-size one once you zoom in. */
-  setMapImage(info) {
+  /* ---------- map pictures ---------- */
+
+  /** The in-game map picture: a medium image first, the full-size one once you zoom in. */
+  setMapImage(info) { this.setLayerInfo("map", info); }
+  setLayerInfo(key, info) {
     if (!info) return;
-    this.mapInfo = info;
+    this.layerInfo[key] = info;
+    if (key === this.layer) this.loadLayer(key, false);
+  }
+  setLayer(key) {
+    this.layer = key;
+    if (key !== "sketch") this.loadLayer(key, false);
+    this.draw();
+  }
+  loadLayer(key, full) {
+    const info = this.layerInfo[key];
+    if (!info) return;
+    const slot = (this.layerImg[key] ||= {});
+    const which = full ? "full" : "medium";
+    if (slot[which] || slot["loading_" + which]) return;
+    slot["loading_" + which] = true;
     const img = new Image();
     img.referrerPolicy = "no-referrer";
-    img.onload = () => { this.images.medium = img; this.draw(); };
-    img.onerror = () => { this.mapInfo = null; this.draw(); };
-    img.src = info.medium || info.full;
+    img.onload = () => { slot[which] = img; this.draw(); };
+    img.onerror = () => { slot["failed_" + which] = true; this.draw(); };
+    img.src = full ? info.full : info.medium || info.full;
   }
   maybeLoadFull() {
-    if (!this.mapInfo || this.images.full || this.loadingFull || this.view.scale < 0.45) return;
-    this.loadingFull = true;
-    const img = new Image();
-    img.referrerPolicy = "no-referrer";
-    img.onload = () => { this.images.full = img; this.draw(); };
-    img.src = this.mapInfo.full;
+    if (this.layer !== "sketch" && this.view.scale >= 0.45) this.loadLayer(this.layer, true);
   }
 
   resize() {
@@ -78,42 +109,66 @@ export class MapView {
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!this.fitted && r.width > 0) { this.fit(); this.fitted = true; }
+    if (!this.fitted && r.width > 0) { this.fit(false); this.fitted = true; }
     this.draw();
   }
 
-  fit() {
+  /* ---------- view: zoom, pan, fly ---------- */
+
+  fitView() {
     const ww = WORLD.maxX - WORLD.minX;
     const wh = WORLD.maxY - WORLD.minY;
-    this.view.scale = Math.min(this.w / ww, this.h / wh) * 0.98;
-    this.view.cx = (WORLD.minX + WORLD.maxX) / 2;
-    this.view.cy = (WORLD.minY + WORLD.maxY) / 2;
-    this.draw();
+    return { cx: (WORLD.minX + WORLD.maxX) / 2, cy: (WORLD.minY + WORLD.maxY) / 2, scale: Math.min(this.w / ww, this.h / wh) * 0.98 };
+  }
+  fit(animate = true) {
+    const v = this.fitView();
+    this.flyTo({ x: v.cx, y: v.cy }, v.scale, animate ? 500 : 0);
   }
 
-  zoom(f, sx = this.w / 2, sy = this.h / 2) {
+  zoom(f, sx = this.w / 2, sy = this.h / 2, animate = false) {
+    const scale = Math.min(8, Math.max(0.04, this.view.scale * f));
+    // keep the world point under (sx, sy) where it is
     const before = this.toWorld(sx, sy);
-    this.view.scale = Math.min(8, Math.max(0.04, this.view.scale * f));
-    const after = this.toWorld(sx, sy);
-    this.view.cx += before.x - after.x;
-    this.view.cy += before.y - after.y;
+    const cx = before.x - (sx - this.w / 2) / scale;
+    const cy = before.y - (sy - this.h / 2) / scale;
+    if (animate) this.flyTo({ x: cx, y: cy }, scale, 260);
+    else { this.fly = null; this.view = { cx, cy, scale }; this.draw(); }
+  }
+
+  /** Smoothly move the view to centre on p at the given scale. */
+  flyTo(p, scale = this.view.scale, dur = 550) {
+    scale = Math.min(8, Math.max(0.04, scale));
+    if (this.reduced || dur <= 0 || !this.w) {
+      this.fly = null;
+      this.view = { cx: p.x, cy: p.y, scale };
+      this.draw();
+      return;
+    }
+    this.fly = { from: { ...this.view }, to: { cx: p.x, cy: p.y, scale }, t0: performance.now(), dur };
     this.draw();
+  }
+  stepFly() {
+    if (!this.fly) return;
+    const { from, to, t0, dur } = this.fly;
+    const t = Math.min(1, (performance.now() - t0) / dur);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+    // zoom in log space so the motion feels even
+    const ls = Math.log(from.scale) + (Math.log(to.scale) - Math.log(from.scale)) * e;
+    this.view = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, scale: Math.exp(ls) };
+    if (t >= 1) this.fly = null;
   }
 
   centerOn(p, scale) {
-    this.view.cx = p.x;
-    this.view.cy = p.y;
-    if (scale) this.view.scale = scale;
-    this.draw();
+    this.flyTo(p, scale || this.view.scale, 0);
   }
 
   /** Zoom so that all given points are visible. */
-  frame(points, pad = 80) {
+  frame(points, pad = 80, animate = true) {
     if (!points.length) return;
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const s = Math.min((this.w - pad * 2) / Math.max(1200, maxX - minX), (this.h - pad * 2) / Math.max(1200, maxY - minY));
-    this.centerOn({ x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, Math.min(2, Math.max(0.06, s)));
+    this.flyTo({ x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, Math.min(2, Math.max(0.06, s)), animate ? 650 : 0);
   }
 
   toScreen(p) {
@@ -123,6 +178,8 @@ export class MapView {
     return { x: (sx - this.w / 2) / this.view.scale + this.view.cx, y: (sy - this.h / 2) / this.view.scale + this.view.cy };
   }
 
+  /* ---------- input ---------- */
+
   bind() {
     const c = this.canvas;
     let drag = null;
@@ -130,16 +187,19 @@ export class MapView {
     let pinch = null;
     const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     c.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
       c.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, pos(e));
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
         drag = null;
+        this.box = null;
         return;
       }
       const p = pos(e);
-      drag = { start: p, last: p, moved: false };
+      drag = { start: p, last: p, moved: false, box: this.tool === "box", remove: e.altKey || e.shiftKey };
+      this.fly = null;
     });
     c.addEventListener("pointermove", (e) => {
       const p = pos(e);
@@ -151,14 +211,25 @@ export class MapView {
         pinch.d = d;
         return;
       }
-      const hit = this.hitNode(p);
-      if (hit !== this.hover) { this.hover = hit; if (!drag?.moved) this.draw(); }
-      this.onHover?.(this.toWorld(p.x, p.y), hit, p);
-      if (!drag) return;
+      if (!drag) {
+        const hit = this.hitTest(p);
+        const node = hit?.type === "node" ? hit.data : null;
+        const changed = node !== this.hover || !sameHit(hit, this.hoverHit);
+        this.hover = node;
+        this.hoverHit = hit;
+        c.classList.toggle("over", !!hit);
+        if (changed) this.draw();
+        this.onHover?.(this.toWorld(p.x, p.y), hit, p);
+        if (this.tool === "measure" && this.measure.length) { this.measureHover = this.toWorld(p.x, p.y); this.draw(); }
+        return;
+      }
       const dx = p.x - drag.last.x;
       const dy = p.y - drag.last.y;
-      if (Math.abs(p.x - drag.start.x) + Math.abs(p.y - drag.start.y) > 4) { drag.moved = true; c.classList.add("dragging"); }
-      if (drag.moved) {
+      if (Math.abs(p.x - drag.start.x) + Math.abs(p.y - drag.start.y) > 4) { drag.moved = true; if (!drag.box) c.classList.add("dragging"); }
+      if (drag.moved && drag.box) {
+        this.box = { a: drag.start, b: p, remove: drag.remove || e.altKey || e.shiftKey };
+        this.draw();
+      } else if (drag.moved) {
         this.view.cx -= dx / this.view.scale;
         this.view.cy -= dy / this.view.scale;
         this.draw();
@@ -170,35 +241,63 @@ export class MapView {
       if (pointers.size < 2) pinch = null;
       const p = pos(e);
       c.classList.remove("dragging");
-      if (drag && !drag.moved && e.type === "pointerup") this.onClick?.(this.toWorld(p.x, p.y), this.hitNode(p), this.hitSite(p));
+      if (drag?.box && drag.moved && this.box && e.type === "pointerup") {
+        const a = this.toWorld(this.box.a.x, this.box.a.y), b = this.toWorld(this.box.b.x, this.box.b.y);
+        this.onBox?.({ minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) }, this.box.remove);
+        this.box = null;
+        this.draw();
+      } else if (drag && !drag.moved && e.type === "pointerup") {
+        const w = this.toWorld(p.x, p.y);
+        if (this.tool === "measure") {
+          this.measure.push(w);
+          this.draw();
+        } else this.onClick?.(w, this.hitTest(p), p, e);
+      }
+      this.box = null;
       drag = null;
     };
     c.addEventListener("pointerup", end);
     c.addEventListener("pointercancel", end);
-    c.addEventListener("pointerleave", () => { this.hover = null; this.onHover?.(null, null, null); this.draw(); });
+    c.addEventListener("pointerleave", () => {
+      if (drag) return;
+      this.hover = null; this.hoverHit = null; this.measureHover = null;
+      c.classList.remove("over");
+      this.onHover?.(null, null, null);
+      this.draw();
+    });
+    c.addEventListener("dblclick", (e) => {
+      if (this.tool === "measure") { this.measure.pop(); this.draw(); return; }
+      const p = pos(e);
+      this.zoom(e.shiftKey ? 1 / 2 : 2, p.x, p.y, true);
+    });
+    c.addEventListener("contextmenu", (e) => {
+      if (this.tool === "measure" && this.measure.length) { e.preventDefault(); this.measure = []; this.draw(); }
+    });
     c.addEventListener("wheel", (e) => {
       e.preventDefault();
       const p = pos(e);
-      this.zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, p.x, p.y);
+      const f = Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.deltaMode === 1 ? 0.05 : 0.0022));
+      this.zoom(f, p.x, p.y);
     }, { passive: false });
     c.addEventListener("keydown", (e) => {
       const step = 80 / this.view.scale;
       const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       if (keys[e.key]) { this.view.cx += keys[e.key][0]; this.view.cy += keys[e.key][1]; this.draw(); e.preventDefault(); }
-      if (e.key === "+" || e.key === "=") this.zoom(1.25);
-      if (e.key === "-") this.zoom(0.8);
+      if (e.key === "+" || e.key === "=") this.zoom(1.25, undefined, undefined, true);
+      if (e.key === "-") this.zoom(0.8, undefined, undefined, true);
+      if (e.key === "Escape" && this.measure.length) { this.measure = []; this.draw(); }
     });
   }
 
   visible(n) {
     if (this.hidden.has(n.resource)) return false;
-    if (this.onlyUsed && this.logistics && !this.used.has(n.id)) return false;
+    if (this.onlyUsed && (this.logistics || this.world) && !this.used.has(n.id)) return false;
     return true;
   }
 
   hitNode(p) {
     let best = null;
-    let bd = 11;
+    let bd = this.opts.icons && this.view.scale > 0.22 ? 15 : 11;
     for (const n of this.nodes) {
       if (!this.visible(n)) continue;
       const s = this.toScreen(n);
@@ -208,17 +307,39 @@ export class MapView {
     return best;
   }
 
-  hitSite(p) {
-    if (!this.site) return false;
-    const s = this.toScreen(this.site);
-    const half = Math.max(12, ((this.logistics?.platform.side || 80) * this.view.scale) / 2);
-    return Math.abs(s.x - p.x) <= half && Math.abs(s.y - p.y) <= half;
+  /** Register a clickable shape drawn this frame. */
+  addHit(type, key, data, shape, prio) {
+    this.hits.push({ type, key, data, shape, prio });
+  }
+
+  /**
+   * What is under a screen point: { type, key, data }.
+   * Types: station, hub, factory, node, outpost, route, woutpost, rail.
+   */
+  hitTest(p) {
+    let best = null, bd = Infinity;
+    const consider = (h, d, prio) => {
+      if (!best || prio > best.prio || (prio === best.prio && d < bd)) { best = { ...h, prio }; bd = d; }
+    };
+    for (const h of this.hits) {
+      const d = shapeDist(h.shape, p);
+      if (d <= 0) consider(h, d, h.prio);
+    }
+    const n = this.hitNode(p);
+    if (n) consider({ type: "node", key: n.id, data: n }, 0, 3);
+    if (!best) return null;
+    const { prio, ...rest } = best;
+    return rest;
+  }
+
+  isHot(type, key) {
+    return (this.hoverHit && this.hoverHit.type === type && this.hoverHit.key === key) ||
+      (this.focus && this.focus.type === type && this.focus.key === key);
   }
 
   /** Play the design reveal: nodes, then routes, then the factory, then stations. */
   playReveal(dur = 2600) {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { this.reveal = null; this.onReveal?.(1); this.draw(); return; }
+    if (this.reduced) { this.reveal = null; this.onReveal?.(1); this.draw(); return; }
     this.reveal = { t0: performance.now(), dur };
     this.draw();
   }
@@ -226,30 +347,54 @@ export class MapView {
     return Math.max(0, Math.min(1, (this._p - a) / (b - a)));
   }
 
+  /** True while something moves on the map (flow dashes). */
+  animating() {
+    return this.opts.animate && !this.reduced && !!(this.world || this.logistics) && document.visibilityState !== "hidden";
+  }
+
   draw() {
     if (!this.w) return;
+    if (this._queued) return;
+    this._queued = true;
+    requestAnimationFrame(() => { this._queued = false; this.render(); });
+  }
+
+  render() {
+    this.stepFly();
+    const now = performance.now();
     if (this.reveal) {
-      this._p = (performance.now() - this.reveal.t0) / this.reveal.dur;
+      this._p = (now - this.reveal.t0) / this.reveal.dur;
       if (this._p >= 1) { this._p = 1; this.reveal = null; }
       this.onReveal?.(this._p);
-      if (this.reveal && !this._raf) this._raf = requestAnimationFrame(() => { this._raf = null; this.draw(); });
     } else this._p = 1;
+    this.t = now / 1000;
     this.maybeLoadFull();
+    this.hits = [];
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.drawGround();
     if (this.world) {
       this.drawWorldNetwork();
       this.drawNodes();
       this.drawWorldHub();
-      if (this.aiSite) this.drawAiSite();
-      return;
+    } else {
+      if (this.logistics) this.drawRoutes();
+      this.drawNodes();
+      if (this.site) this.drawSite();
+      if (this.logistics && this.guide) this.drawStations();
     }
-    if (this.logistics) this.drawRoutes();
-    this.drawNodes();
-    if (this.site) this.drawSite();
-    if (this.logistics && this.guide) this.drawStations();
     if (this.aiSite) this.drawAiSite();
+    this.drawMeasure();
+    this.drawBox();
+    this.drawScale();
+    this.onView?.();
+    if (this.reveal || this.fly) this.draw();
+    else if (this.animating()) {
+      clearTimeout(this._tick);
+      this._tick = setTimeout(() => this.draw(), 33);
+    }
   }
+
+  /* ---------- ground ---------- */
 
   drawGround() {
     const { ctx } = this;
@@ -257,28 +402,40 @@ export class MapView {
     const b = this.toScreen({ x: WORLD.maxX, y: WORLD.maxY });
     ctx.fillStyle = "#0f1418";
     ctx.fillRect(0, 0, this.w, this.h);
-    const img = this.images.full || this.images.medium;
+    const slot = this.layerImg[this.layer] || {};
+    const img = this.layer === "sketch" ? null : slot.full || slot.medium || (this.layerImg.map || {}).medium;
     if (img) {
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, a.x, a.y, b.x - a.x, b.y - a.y);
     } else {
-      // No map picture (blocked or offline): sketch the land from the nodes.
-      ctx.fillStyle = "#3f6b75";
+      // No map picture (plain style, blocked or offline): sketch the land from the nodes.
+      ctx.fillStyle = "#24424a";
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
       const land = this.landSketch();
       if (land) ctx.drawImage(land, a.x, a.y, b.x - a.x, b.y - a.y);
     }
-    // 1 km grid, faint
+    // soft vignette so overlays stand out
+    const g = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+    g.addColorStop(0, "rgba(10,14,18,0)");
+    g.addColorStop(1, "rgba(10,14,18,.35)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.w, this.h);
+    if (!this.opts.grid) return;
+    // 1 km grid with edge labels
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(15,20,24,.18)";
-    ctx.font = "600 11px Barlow, sans-serif";
+    ctx.strokeStyle = "rgba(15,20,24,.2)";
+    ctx.font = "600 10.5px Barlow, sans-serif";
+    ctx.fillStyle = "rgba(232,236,240,.75)";
+    const showLabels = this.view.scale > 0.05;
     for (let x = -3000; x <= 4000; x += 1000) {
       const s = this.toScreen({ x, y: 0 });
       ctx.beginPath(); ctx.moveTo(s.x, Math.max(a.y, 0)); ctx.lineTo(s.x, Math.min(b.y, this.h)); ctx.stroke();
+      if (showLabels && s.x > 30 && s.x < this.w - 30) ctx.fillText(`${x / 1000} km`, s.x + 3, Math.max(a.y, 0) + 58);
     }
     for (let y = -3000; y <= 3000; y += 1000) {
       const s = this.toScreen({ x: 0, y });
       ctx.beginPath(); ctx.moveTo(Math.max(a.x, 0), s.y); ctx.lineTo(Math.min(b.x, this.w), s.y); ctx.stroke();
+      if (showLabels && s.y > 70 && s.y < this.h - 40) ctx.fillText(`${y / 1000} km`, Math.max(a.x, 0) + 4, s.y - 3);
     }
   }
 
@@ -292,7 +449,7 @@ export class MapView {
     const g = c.getContext("2d");
     const kx = size / (WORLD.maxX - WORLD.minX), ky = size / (WORLD.maxY - WORLD.minY);
     g.filter = "blur(10px)";
-    g.fillStyle = "#c9bd9b";
+    g.fillStyle = "#b9ae8e";
     for (const n of this.nodes) {
       g.beginPath();
       g.arc((n.x - WORLD.minX) * kx, (n.y - WORLD.minY) * ky, 430 * kx, 0, Math.PI * 2);
@@ -303,59 +460,74 @@ export class MapView {
     return c;
   }
 
+  /* ---------- nodes ---------- */
+
   drawNodes() {
     const { ctx } = this;
     const z = this.view.scale;
-    const showIcons = z > 0.22;
+    const iconZoom = this.opts.icons && z > 0.22;
     const redraw = () => this.draw();
-    // Unused first, used on top.
+    const picked = this.pickSet;
     const list = this.nodes.filter((n) => this.visible(n));
-    list.sort((p, q) => (this.used.has(p.id) ? 1 : 0) - (this.used.has(q.id) ? 1 : 0));
+    // skipped first, then unused, used on top
+    const rank = (n) => (picked && !picked.has(n.id) ? 0 : this.used.has(n.id) ? 2 : 1);
+    list.sort((p, q) => rank(p) - rank(q));
     for (const n of list) {
       const s = this.toScreen(n);
       if (s.x < -30 || s.y < -30 || s.x > this.w + 30 || s.y > this.h + 30) continue;
       const used = this.used.get(n.id);
-      const excluded = this.excluded.has(n.id);
+      const skipped = (picked && !picked.has(n.id)) || this.excluded.has(n.id);
       const pur = PURITY[n.purity] || 1;
-      const r = (used ? 5 : 3) + pur * (z > 0.3 ? 1.6 : 1.1);
       const col = RESOURCE_COLORS[n.resource] || "#888";
-      const pop = used ? this.stage(0.02 + (n.x % 7) * 0.01, 0.3) : 1;
+      const hot = this.hover === n || (this.selected && this.selected.id === n.id) || this.isHot("node", n.id);
+      const pop = used ? this.stage(0.02 + (Math.abs(n.x) % 7) * 0.01, 0.3) : 1;
       if (used && pop < 1) {
-        ctx.beginPath(); ctx.arc(s.x, s.y, r + 4 + (1 - pop) * 26, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(s.x, s.y, 8 + (1 - pop) * 26, 0, Math.PI * 2);
         ctx.strokeStyle = `rgba(255,255,255,${0.8 * pop})`; ctx.lineWidth = 2; ctx.stroke();
       }
-      ctx.globalAlpha = excluded ? 0.5 : this.logistics && !used ? 0.75 - 0.2 * (1 - this.stage(0, 0.2)) : pop;
-      if (used && showIcons) {
-        const R = 15;
+      ctx.globalAlpha = skipped ? 0.42 : (this.logistics || this.world) && !used ? 0.8 : pop;
+      let R;
+      if (iconZoom && !skipped) {
+        R = used ? 15 : 9 + pur * 2;
         ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(20,24,30,.9)"; ctx.fill();
-        ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
+        ctx.fillStyle = "rgba(20,24,30,.92)"; ctx.fill();
+        ctx.lineWidth = used ? 3.5 : 1.5 + pur;
+        ctx.strokeStyle = col; ctx.stroke();
+        if (used) { ctx.beginPath(); ctx.arc(s.x, s.y, R + 2.5, 0, Math.PI * 2); ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.5; ctx.stroke(); }
         const img = canvasIcon(n.resource, redraw);
-        if (img && img.complete && img.naturalWidth) ctx.drawImage(img, s.x - 11, s.y - 11, 22, 22);
+        const isz = R * 1.45;
+        if (img && img.complete && img.naturalWidth) ctx.drawImage(img, s.x - isz / 2, s.y - isz / 2, isz, isz);
+        else { ctx.beginPath(); ctx.arc(s.x, s.y, R * 0.5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
+        if (n.kind === "well") { ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1; ctx.strokeRect(s.x - R - 2, s.y - R - 2, (R + 2) * 2, (R + 2) * 2); }
+        if (z > 0.45) purityPips(ctx, s.x, s.y + R + 5, n.purity);
       } else {
+        R = (used ? 5 : 3) + pur * (z > 0.3 ? 1.6 : 1.1);
         ctx.beginPath();
-        if (n.kind === "well") { ctx.rect(s.x - r * 0.8, s.y - r * 0.8, r * 1.6, r * 1.6); } else ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = excluded ? "#666" : col;
+        if (n.kind === "well") ctx.rect(s.x - R * 0.8, s.y - R * 0.8, R * 1.6, R * 1.6); else ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
+        ctx.fillStyle = skipped ? "#5b636c" : col;
         ctx.fill();
         ctx.lineWidth = used ? 2.5 : 1;
         ctx.strokeStyle = used ? "#fff" : "rgba(15,20,24,.85)";
         ctx.stroke();
       }
-      if (excluded) {
+      if (this.excluded.has(n.id)) {
         ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(s.x - 5, s.y - 5); ctx.lineTo(s.x + 5, s.y + 5); ctx.moveTo(s.x + 5, s.y - 5); ctx.lineTo(s.x - 5, s.y + 5); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      if ((this.selected && this.selected.id === n.id) || this.hover === n) {
-        ctx.beginPath(); ctx.arc(s.x, s.y, (used && showIcons ? 15 : r) + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      if (hot) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, R + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, s.y, R + 9, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(91,184,200,.6)"; ctx.lineWidth = 3; ctx.stroke();
       }
-      if (used && z > 0.7) {
-        const text = `${fmt(used.rate)}/min, ${Math.round(used.clock * 100)}%`;
-        pill(ctx, text, s.x + 19, s.y + 4, "#fff", "rgba(20,24,30,.88)");
+      if (used && z > 0.7 && this.opts.labels) {
+        pill(ctx, `${fmt(used.rate)}/min, ${Math.round(used.clock * 100)}%`, s.x + R + 6, s.y + 4, "#fff", "rgba(20,24,30,.88)");
       }
     }
   }
+
+  /* ---------- factory mode ---------- */
 
   drawRoutes() {
     const { ctx } = this;
@@ -363,14 +535,19 @@ export class MapView {
     for (const o of this.logistics.outposts) {
       if (o.onSite || ring <= 0) continue;
       const s = this.toScreen(o);
+      const hot = this.isHot("route", o.id);
       ctx.globalAlpha = ring;
       const rad = Math.max(16, 250 * this.view.scale * 0.7);
+      ctx.fillStyle = hot ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.04)";
+      ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, Math.PI * 2); ctx.fill();
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = "rgba(255,255,255,.85)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = hot ? "#fff" : "rgba(255,255,255,.85)";
+      ctx.lineWidth = hot ? 2.5 : 1.5;
+      ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
+      this.addHit("route", o.id, o, { c: [s.x, s.y, rad] }, 1);
+      if (this.opts.labels && this.view.scale > 0.12) pill(ctx, o.id, s.x, s.y - rad - 10, "#15191e", "#fff", null, true, "700 12px 'Barlow Semi Condensed', sans-serif");
     }
     const routes = this.logistics.routes;
     routes.forEach((r, i) => {
@@ -382,119 +559,23 @@ export class MapView {
       const b = { x: a.x + (full.x - a.x) * e, y: a.y + (full.y - a.y) * e };
       const mode = r.chosen || r.best.mode;
       const col = MODE_COLORS[mode];
+      const hot = this.isHot("route", r.from);
+      const pts = mode === "drone" ? curvePoints(a, b, 0.2, 24) : [a, b];
       ctx.lineCap = "round";
-      // dark casing for contrast on the light map
-      const path = () => {
-        ctx.beginPath(); ctx.moveTo(a.x, a.y);
-        if (mode === "drone") {
-          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y;
-          ctx.quadraticCurveTo(mx - dy * 0.2, my + dx * 0.2, b.x, b.y);
-        } else ctx.lineTo(b.x, b.y);
-      };
-      ctx.strokeStyle = "rgba(15,20,24,.75)";
-      ctx.lineWidth = mode === "train" ? 10 : 7;
-      ctx.setLineDash(mode === "drone" ? [2, 8] : mode === "truck" ? [14, 8] : []);
-      path(); ctx.stroke();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = mode === "train" ? 6 : 4;
-      path(); ctx.stroke();
-      if (mode === "train") {
-        ctx.setLineDash([3, 7]); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; path(); ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      // Label 60% of the way out from the factory, only if the line is long enough to read.
-      if (q >= 1 && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
+      ctx.lineJoin = "round";
+      if (hot) strokePath(ctx, pts, "rgba(255,255,255,.35)", (mode === "train" ? 10 : 7) + 10);
+      strokePath(ctx, pts, "rgba(15,20,24,.75)", mode === "train" ? 10 : 7, mode === "drone" ? [2, 8] : mode === "truck" ? [14, 8] : []);
+      strokePath(ctx, pts, col, mode === "train" ? 6 : 4, mode === "drone" ? [2, 8] : mode === "truck" ? [14, 8] : []);
+      if (mode === "train") strokePath(ctx, pts, "rgba(255,255,255,.9)", 2, [3, 7]);
+      // moving dashes: the direction goods travel (to the factory)
+      if (q >= 1 && this.animating()) strokePath(ctx, pts, "rgba(255,255,255,.95)", mode === "train" ? 2.5 : 2, [6, 22], -((this.t * flowSpeed(mode)) % 28));
+      this.addHit("route", r.from, r, { line: pts, w: 9 }, 1);
+      if (q >= 1 && this.opts.labels && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
         const total = Object.values(r.items).reduce((s, v) => s + v, 0);
         const text = `${r.from}: ${modeName(mode)}, ${fmt(total)}/min, ${(r.distance / 1000).toFixed(1)} km`;
-        pill(ctx, text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", "rgba(20,24,30,.9)", col, true);
+        pill(ctx, text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", hot ? "rgba(40,48,58,.98)" : "rgba(20,24,30,.9)", col, true);
       }
     });
-  }
-
-  /** World mining: rail network (double track), drone routes and outposts. */
-  drawWorldNetwork() {
-    const { ctx } = this;
-    const w = this.world;
-    const z = this.view.scale;
-    const ring = this.stage(0.1, 0.3);
-    for (const o of w.outposts) {
-      if (ring <= 0) break;
-      const s = this.toScreen(o);
-      ctx.globalAlpha = ring;
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(10, 350 * z * 0.6), 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.globalAlpha = 1;
-    const edges = w.network.edges;
-    // rails grow outwards from the hub
-    edges.forEach((e, i) => {
-      const q = this.stage(0.25 + (i / Math.max(1, edges.length)) * 0.35, 0.4 + (i / Math.max(1, edges.length)) * 0.35);
-      if (q <= 0) return;
-      const a = this.toScreen(e.a), full = this.toScreen(e.b);
-      const b = { x: a.x + (full.x - a.x) * q, y: a.y + (full.y - a.y) * q };
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(15,20,24,.8)"; ctx.lineWidth = 9;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = MODE_COLORS.train; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.setLineDash([3, 6]); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
-    });
-    const drones = w.outposts.filter((o) => o.mode === "drone");
-    drones.forEach((o, i) => {
-      const q = this.stage(0.45 + (i / Math.max(1, drones.length)) * 0.3, 0.6 + (i / Math.max(1, drones.length)) * 0.3);
-      if (q <= 0) return;
-      const a = this.toScreen(o), hb = this.toScreen(w.hub);
-      const mx = (a.x + hb.x) / 2, my = (a.y + hb.y) / 2, dx = hb.x - a.x, dy = hb.y - a.y;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, this.w, this.h); ctx.clip();
-      ctx.strokeStyle = MODE_COLORS.drone; ctx.lineWidth = 3; ctx.setLineDash([2, 7]); ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(a.x, a.y);
-      // draw a partial quadratic curve
-      const steps = 24;
-      for (let k = 1; k <= Math.round(steps * q); k++) {
-        const t = k / steps;
-        const x = (1 - t) ** 2 * a.x + 2 * (1 - t) * t * (mx - dy * 0.15) + t * t * hb.x;
-        const y = (1 - t) ** 2 * a.y + 2 * (1 - t) * t * (my + dx * 0.15) + t * t * hb.y;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke(); ctx.setLineDash([]);
-      ctx.restore();
-    });
-    // station names at the outposts
-    if (z > 0.3 && this.stage(0.85, 1) > 0) {
-      ctx.globalAlpha = this.stage(0.85, 1);
-      for (const o of w.outposts) {
-        const s = this.toScreen(o);
-        if (s.x < -50 || s.y < -50 || s.x > this.w + 50 || s.y > this.h + 50) continue;
-        const text = o.mode === "train" ? `${o.names.load}: ${o.platforms.length} platforms, ${o.trains} train${o.trains > 1 ? "s" : ""}` : `${o.names.load}: ${o.drones} drone${o.drones > 1 ? "s" : ""}`;
-        pill(ctx, text, s.x + 14, s.y - 16, "#fff", "rgba(20,24,30,.92)", o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone);
-      }
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  drawWorldHub() {
-    const { ctx } = this;
-    const w = this.world;
-    const g = this.stage(0.6, 0.9);
-    if (g <= 0) return;
-    const s = this.toScreen(w.hub);
-    const r = 10 + 8 * g;
-    ctx.globalAlpha = g;
-    ctx.fillStyle = "rgba(255,181,71,.95)";
-    ctx.strokeStyle = "#5a3500";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.rect(s.x - r, s.y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#2a1a00";
-    ctx.font = "700 12px 'Barlow Semi Condensed', sans-serif";
-    ctx.fillText("★", s.x - 5, s.y + 5);
-    ctx.globalAlpha = 1;
-    const c = w.counts;
-    pill(ctx, `${w.hubName}: ${c.hubStations} train stations, ${c.hubPlatforms} platforms, ${c.dronePorts / 2} drone ports`, s.x, s.y - r - 16, "#2a1a00", "#ffb547", null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
   }
 
   /** Factory size: the blueprint placement plan when known, else the rough layout. */
@@ -514,16 +595,21 @@ export class MapView {
     const ease = 1 - (1 - grow) ** 3;
     const px = Math.max(18, side * this.view.scale) * (0.6 + 0.4 * ease);
     const floors = shape.floors;
+    const hot = this.isHot("factory", "factory");
     ctx.globalAlpha = ease;
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.fillRect(s.x - px / 2 + 5, s.y - px / 2 + 6, px, px);
     for (let i = Math.min(floors, 4) - 1; i > 0; i--) {
-      ctx.fillStyle = "rgba(120,70,0,.45)";
+      ctx.fillStyle = "rgba(120,70,0,.55)";
       ctx.fillRect(s.x - px / 2 + i * 3, s.y - px / 2 - i * 3, px, px);
     }
-    ctx.fillStyle = px > 110 && shape.kind === "placement" ? "rgba(38,43,50,.92)" : "rgba(255,181,71,.9)";
-    ctx.strokeStyle = "#5a3500";
-    ctx.lineWidth = 2;
+    ctx.fillStyle = px > 110 && shape.kind === "placement" ? "rgba(38,43,50,.94)" : "rgba(255,181,71,.92)";
+    ctx.strokeStyle = hot ? "#fff" : "#5a3500";
+    ctx.lineWidth = hot ? 3 : 2;
     ctx.fillRect(s.x - px / 2, s.y - px / 2, px, px);
     ctx.strokeRect(s.x - px / 2, s.y - px / 2, px, px);
+    this.addHit("factory", "factory", null, { r: [s.x - px / 2, s.y - px / 2, px, px] }, 4);
     const k = px / side;
     if (px > 110 && shape.kind === "placement") {
       // foundation grid and the real blueprint modules of the ground floor
@@ -535,6 +621,7 @@ export class MapView {
       }
       const f = this.placement.floors[0];
       ctx.font = `600 ${Math.max(9, Math.min(13, 3 * k))}px Barlow, sans-serif`;
+      const redraw = () => this.draw();
       for (const row of f.rows) {
         for (const m of row.mods) {
           const x = s.x - px / 2 + (row.x + m.x) * k, y = s.y - px / 2 + row.y * k;
@@ -542,8 +629,15 @@ export class MapView {
           ctx.fillRect(x, y, m.w * k, m.d * k);
           ctx.strokeStyle = m.bp ? "#7a4d00" : "#6f7b88";
           ctx.strokeRect(x, y, m.w * k, m.d * k);
+          // machine picture in the module once it is big enough
+          const mid = row.step.machine;
+          const isz = Math.min(m.w * k, m.d * k) * 0.6;
+          if (isz > 18 && mid) {
+            const img = canvasIcon(mid, redraw);
+            if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x + (m.w * k - isz) / 2, y + (m.d * k - isz) / 2, isz, isz);
+          }
         }
-        if (k > 1.4) {
+        if (k > 1.4 && this.opts.labels) {
           const lx = s.x - px / 2 + row.x * k, ly = s.y - px / 2 + (row.y + row.d) * k;
           ctx.fillStyle = "rgba(20,24,30,.9)";
           const lw = ctx.measureText(row.step.name).width;
@@ -580,26 +674,136 @@ export class MapView {
       const d = Math.hypot(dx, dy) || 1;
       const oEnd = { x: r.fromXY.x - (dx / d) * 40, y: r.fromXY.y - (dy / d) * 40 };
       const names = g.names.filter((n) => /Station|Drone Port/.test(n.kind));
-      const ends = [[oEnd, names[0]?.name], [fEnd, names[1]?.name]];
+      const ends = [[oEnd, names[0]?.name, "outpost"], [fEnd, names[1]?.name, "factory"]];
       const col = MODE_COLORS[g.mode];
       const ang = Math.atan2(dy, dx);
-      for (const [p, name] of ends) {
+      for (const [p, name, end] of ends) {
         const s = this.toScreen(p);
+        const key = `${g.id}:${end}`;
+        const hot = this.isHot("station", key);
         const L = g.mode === "train" ? Math.max(14, (16 + 16 * (g.platforms?.length || 1)) * z) : Math.max(10, 14 * z);
         const Wd = g.mode === "train" ? Math.max(6, 10 * z) : Math.max(8, 10 * z);
         ctx.save();
         ctx.translate(s.x, s.y);
         ctx.rotate(g.mode === "train" ? ang : 0);
-        ctx.fillStyle = "rgba(20,24,30,.9)";
+        ctx.fillStyle = hot ? "#fff" : "rgba(20,24,30,.9)";
         ctx.fillRect(-L / 2 - 2, -Wd / 2 - 2, L + 4, Wd + 4);
         ctx.fillStyle = col;
         if (g.mode === "drone") { ctx.beginPath(); ctx.arc(0, 0, Wd / 2, 0, Math.PI * 2); ctx.fill(); }
         else ctx.fillRect(-L / 2, -Wd / 2, L, Wd);
         ctx.restore();
-        if (name && z > 0.3) pill(ctx, name, s.x + 12, s.y + 18, "#fff", "rgba(20,24,30,.92)", col);
+        this.addHit("station", key, { route: g, name, end }, { c: [s.x, s.y, Math.max(10, L / 2 + 2)] }, 5);
+        if (name && z > 0.3 && this.opts.labels) pill(ctx, name, s.x + 12, s.y + 18, "#fff", "rgba(20,24,30,.92)", col);
       }
     }
     ctx.globalAlpha = 1;
+  }
+
+  /* ---------- world mining ---------- */
+
+  /** Rail network (double track), drone routes and outposts. */
+  drawWorldNetwork() {
+    const { ctx } = this;
+    const w = this.world;
+    const z = this.view.scale;
+    const ring = this.stage(0.1, 0.3);
+    for (const o of w.outposts) {
+      if (ring <= 0) break;
+      const s = this.toScreen(o);
+      const hot = this.isHot("woutpost", o.id);
+      const rad = Math.max(10, 350 * z * 0.6);
+      ctx.globalAlpha = ring;
+      const col = o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone;
+      ctx.fillStyle = hot ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.04)";
+      ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = hot ? "#fff" : col;
+      ctx.lineWidth = hot ? 2.5 : 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      this.addHit("woutpost", o.id, o, { c: [s.x, s.y, rad] }, 2);
+    }
+    ctx.globalAlpha = 1;
+    const edges = w.network.edges;
+    const anim = this.animating() && this._p >= 1;
+    // rails grow outwards from the hub
+    edges.forEach((e, i) => {
+      const q = this.stage(0.25 + (i / Math.max(1, edges.length)) * 0.35, 0.4 + (i / Math.max(1, edges.length)) * 0.35);
+      if (q <= 0) return;
+      const a = this.toScreen(e.a), full = this.toScreen(e.b);
+      const b = { x: a.x + (full.x - a.x) * q, y: a.y + (full.y - a.y) * q };
+      const hot = this.isHot("rail", i);
+      ctx.lineCap = "round";
+      if (hot) strokePath(ctx, [a, b], "rgba(255,255,255,.35)", 18);
+      strokePath(ctx, [a, b], "rgba(15,20,24,.8)", 9);
+      strokePath(ctx, [a, b], MODE_COLORS.train, 5);
+      strokePath(ctx, [a, b], "rgba(255,255,255,.85)", 1.5, [3, 6]);
+      // goods flow towards the hub: from b (outer) to a (inner)
+      if (anim) strokePath(ctx, [b, a], "rgba(255,255,255,.95)", 2.2, [5, 25], -((this.t * 40) % 30));
+      this.addHit("rail", i, e, { line: [a, b], w: 8 }, 1);
+    });
+    const drones = w.outposts.filter((o) => o.mode === "drone");
+    drones.forEach((o, i) => {
+      const q = this.stage(0.45 + (i / Math.max(1, drones.length)) * 0.3, 0.6 + (i / Math.max(1, drones.length)) * 0.3);
+      if (q <= 0) return;
+      const a = this.toScreen(o), hb = this.toScreen(w.hub);
+      const all = curvePoints(a, hb, 0.15, 24);
+      const pts = all.slice(0, Math.max(2, Math.round(all.length * q)));
+      const hot = this.isHot("woutpost", o.id);
+      if (hot) strokePath(ctx, pts, "rgba(255,255,255,.35)", 12);
+      strokePath(ctx, pts, MODE_COLORS.drone, 3, [2, 7]);
+      if (anim) {
+        // a drone in flight
+        const k = (this.t * 0.12 + i * 0.37) % 1;
+        const j = Math.min(all.length - 1, Math.floor(k * (all.length - 1)));
+        const p = all[j];
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = MODE_COLORS.drone; ctx.stroke();
+      }
+      this.addHit("woutpost", o.id, o, { line: pts, w: 7 }, 1);
+    });
+    // station names at the outposts
+    if (z > 0.3 && this.opts.labels && this.stage(0.85, 1) > 0) {
+      ctx.globalAlpha = this.stage(0.85, 1);
+      for (const o of w.outposts) {
+        const s = this.toScreen(o);
+        if (s.x < -50 || s.y < -50 || s.x > this.w + 50 || s.y > this.h + 50) continue;
+        const text = o.mode === "train" ? `${o.names.load}: ${o.platforms.length} platforms, ${o.trains} train${o.trains > 1 ? "s" : ""}` : `${o.names.load}: ${o.drones} drone${o.drones > 1 ? "s" : ""}`;
+        pill(ctx, text, s.x + 14, s.y - 16, "#fff", "rgba(20,24,30,.92)", o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone);
+      }
+      ctx.globalAlpha = 1;
+    } else if (this.opts.labels && this.view.scale > 0.1 && this._p >= 1) {
+      for (const o of w.outposts) {
+        const s = this.toScreen(o);
+        pill(ctx, o.id, s.x, s.y - Math.max(10, 350 * z * 0.6) - 9, "#15191e", "#fff", null, true, "700 11px 'Barlow Semi Condensed', sans-serif");
+      }
+    }
+  }
+
+  drawWorldHub() {
+    const { ctx } = this;
+    const w = this.world;
+    const g = this.stage(0.6, 0.9);
+    if (g <= 0) return;
+    const s = this.toScreen(w.hub);
+    const r = 10 + 8 * g;
+    const hot = this.isHot("hub", "hub");
+    ctx.globalAlpha = g;
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.fillRect(s.x - r + 4, s.y - r + 5, r * 2, r * 2);
+    ctx.fillStyle = "rgba(255,181,71,.97)";
+    ctx.strokeStyle = hot ? "#fff" : "#5a3500";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.rect(s.x - r, s.y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#2a1a00";
+    ctx.font = "700 14px 'Barlow Semi Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("★", s.x, s.y + 5);
+    ctx.textAlign = "left";
+    ctx.globalAlpha = 1;
+    this.addHit("hub", "hub", w, { r: [s.x - r - 2, s.y - r - 2, r * 2 + 4, r * 2 + 4] }, 5);
+    const c = w.counts;
+    pill(ctx, `${w.hubName}: ${c.hubStations} train stations, ${c.hubPlatforms} platforms, ${c.dronePorts / 2} drone ports`, s.x, s.y - r - 16, "#2a1a00", "#ffb547", null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
   }
 
   drawAiSite() {
@@ -613,6 +817,139 @@ export class MapView {
     ctx.beginPath(); ctx.moveTo(s.x - 9, s.y); ctx.lineTo(s.x + 9, s.y); ctx.moveTo(s.x, s.y - 9); ctx.lineTo(s.x, s.y + 9); ctx.stroke();
     pill(ctx, "AI suggested site", s.x + 28, s.y + 4, "#fff", "#a3168a");
   }
+
+  /* ---------- tools: measure, box select, scale bar ---------- */
+
+  /** Measured length in metres: straight, and the rail estimate. */
+  measured() {
+    let L = 0;
+    for (let i = 1; i < this.measure.length; i++) L += Math.hypot(this.measure[i].x - this.measure[i - 1].x, this.measure[i].y - this.measure[i - 1].y);
+    return L;
+  }
+
+  drawMeasure() {
+    if (!this.measure.length) return;
+    const { ctx } = this;
+    const pts = this.measure.map((p) => this.toScreen(p));
+    const live = this.tool === "measure" && this.measureHover ? [...pts, this.toScreen(this.measureHover)] : pts;
+    strokePath(ctx, live, "rgba(15,20,24,.85)", 6);
+    strokePath(ctx, live, "#fff", 2.5, [8, 5]);
+    for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#15191e"; ctx.stroke(); }
+    let L = 0;
+    const world = this.tool === "measure" && this.measureHover ? [...this.measure, this.measureHover] : this.measure;
+    for (let i = 1; i < world.length; i++) {
+      const d = Math.hypot(world[i].x - world[i - 1].x, world[i].y - world[i - 1].y);
+      L += d;
+      const a = live[i - 1], b = live[i];
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 60) pill(ctx, dist(d), (a.x + b.x) / 2, (a.y + b.y) / 2 - 12, "#15191e", "rgba(255,255,255,.92)", null, true);
+    }
+    if (world.length > 1) {
+      const end = live[live.length - 1];
+      pill(ctx, `${dist(L)} straight, about ${dist(L * 1.2)} of rail, ${Math.round(L / 25)} s by train`, end.x + 12, end.y + 18, "#fff", "rgba(20,24,30,.95)", "#fff");
+    }
+  }
+
+  drawBox() {
+    if (!this.box) return;
+    const { ctx } = this;
+    const { a, b, remove } = this.box;
+    ctx.fillStyle = remove ? "rgba(255,107,94,.15)" : "rgba(91,184,200,.15)";
+    ctx.strokeStyle = remove ? "#ff6b5e" : "#5bb8c8";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.setLineDash([]);
+    pill(ctx, remove ? "Skip these nodes" : "Mine these nodes", Math.min(a.x, b.x), Math.min(a.y, b.y) - 12, "#fff", "rgba(20,24,30,.92)", remove ? "#ff6b5e" : "#5bb8c8");
+  }
+
+  /** A scale bar: the longest round distance that fits in about 120 px. */
+  drawScale() {
+    const { ctx } = this;
+    const steps = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+    const m = steps.filter((d) => d * this.view.scale <= 130).pop() || 10;
+    const px = m * this.view.scale;
+    const x = this.w - px - 16, y = this.h - 40;
+    ctx.fillStyle = "rgba(21,25,30,.85)";
+    roundRect(ctx, x - 8, y - 16, px + 16, 26, 4); ctx.fill();
+    ctx.strokeStyle = "#e8ecf0"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 2); ctx.lineTo(x + px, y + 2); ctx.lineTo(x + px, y - 4); ctx.stroke();
+    ctx.fillStyle = "#e8ecf0"; ctx.font = "600 11px Barlow, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(m >= 1000 ? `${m / 1000} km` : `${m} m`, x + px / 2, y - 4);
+    ctx.textAlign = "left";
+  }
+}
+
+/* ---------- drawing helpers ---------- */
+
+function sameHit(a, b) {
+  return (!a && !b) || (a && b && a.type === b.type && a.key === b.key);
+}
+
+/** Distance from a point to a hit shape; <= 0 means inside. */
+function shapeDist(shape, p) {
+  if (shape.c) return Math.hypot(p.x - shape.c[0], p.y - shape.c[1]) - shape.c[2];
+  if (shape.r) {
+    const [x, y, w, h] = shape.r;
+    return p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h ? -1 : 1;
+  }
+  if (shape.line) {
+    let best = Infinity;
+    for (let i = 1; i < shape.line.length; i++) best = Math.min(best, segDist(p, shape.line[i - 1], shape.line[i]));
+    return best - shape.w;
+  }
+  return Infinity;
+}
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
+/** Points along a gentle curve from a to b (drone flight paths). */
+function curvePoints(a, b, bend, steps) {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y;
+  const cx = mx - dy * bend, cy = my + dx * bend;
+  const out = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = k / steps;
+    out.push({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * cx + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * cy + t * t * b.y });
+  }
+  return out;
+}
+
+function strokePath(ctx, pts, color, width, dash = [], offset = 0) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.lineDashOffset = offset;
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
+}
+
+function flowSpeed(mode) {
+  return { belt: 30, pipe: 30, train: 60, truck: 40, drone: 70 }[mode] || 30;
+}
+
+/** One to three small dots under a node: impure, normal, pure. */
+function purityPips(ctx, x, y, purity) {
+  const n = purity === "pure" ? 3 : purity === "normal" ? 2 : 1;
+  const col = purity === "pure" ? "#4cd08a" : purity === "normal" ? "#f2c230" : "#e5533d";
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath(); ctx.arc(x + (i - (n - 1) / 2) * 6, y, 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(15,20,24,.9)"; ctx.stroke();
+  }
+}
+
+function dist(m) {
+  return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
 }
 
 /** A text label on a rounded background. */
@@ -620,7 +957,8 @@ function pill(ctx, text, x, y, fg, bg, accent = null, center = false, font = "60
   ctx.font = font;
   const tw = ctx.measureText(text).width;
   const w = tw + 12 + (accent ? 6 : 0);
-  const left = center ? x - w / 2 : x;
+  const cw = ctx.canvas.clientWidth || 1e9;
+  const left = Math.max(4, Math.min(cw - w - 4, center ? x - w / 2 : x));
   ctx.fillStyle = bg;
   roundRect(ctx, left, y - 11, w, 20, 4);
   ctx.fill();

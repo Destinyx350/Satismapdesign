@@ -37,7 +37,11 @@ test("transport choice: belt short, train long and heavy, drone long and light",
   assert.equal(transportOptions(data, 3000, { Desc_Computer_C: 5 })[0].mode, "drone");
   assert.equal(transportOptions(data, 300, { Desc_LiquidOil_C: 300 })[0].mode, "pipe");
   const fluidLong = transportOptions(data, 4000, { Desc_LiquidOil_C: 600 });
-  assert.ok(!fluidLong.some((o) => o.mode === "drone" || o.mode === "truck"));
+  assert.ok(!fluidLong.some((o) => o.mode === "drone"));
+  assert.equal(fluidLong[0].mode, "train");
+  // game 1.2: Fluid Trucks carry fluids (3,200 m3 each)
+  const ft = fluidLong.find((o) => o.mode === "truck");
+  assert.match(ft.detail, /fluid truck/);
 });
 
 test("disabled tech is never chosen", () => {
@@ -69,7 +73,7 @@ test("platform layout keeps every machine on a floor", () => {
 
 const world = JSON.parse(readFileSync(new URL("../data/world-nodes.json", import.meta.url)));
 
-test("real world nodes: 1.0 node counts and coordinates inside the map", () => {
+test("real world nodes: node counts and coordinates inside the map", () => {
   const miners = world.filter((n) => n.kind === "node");
   assert.equal(miners.length, 459);
   for (const n of world) {
@@ -102,7 +106,7 @@ test("a large late-game plan on the real map has no shortages and runs fast", ()
   assert.deepEqual(lg.shortages, {});
 });
 
-test("vehicles only: no long belts or pipes, fluids by train or packaged", () => {
+test("vehicles only: no long belts or pipes, fluids by train, fluid truck or packaged", () => {
   const only = { truck: true, train: true, drone: true, vehiclesOnly: true };
   for (const [d, items] of [[400, { Desc_OreIron_C: 480 }], [700, { Desc_LiquidOil_C: 300 }], [2000, { Desc_Computer_C: 5 }], [1500, { Desc_OreCopper_C: 1200 }]]) {
     const best = transportOptions(data, d, items, only)[0];
@@ -110,6 +114,9 @@ test("vehicles only: no long belts or pipes, fluids by train or packaged", () =>
   }
   assert.equal(transportOptions(data, 700, { Desc_LiquidOil_C: 300 }, only)[0].mode, "train");
   const noTrain = transportOptions(data, 1500, { Desc_LiquidOil_C: 120 }, { truck: true, train: false, drone: true, vehiclesOnly: true })[0];
-  assert.ok(["truck", "drone"].includes(noTrain.mode));
-  assert.match(noTrain.detail, /Packager/);
+  assert.equal(noTrain.mode, "truck");
+  assert.match(noTrain.detail, /fluid truck/);
+  const dronesOnly = transportOptions(data, 1500, { Desc_LiquidOil_C: 120 }, { truck: false, train: false, drone: true, vehiclesOnly: true })[0];
+  assert.equal(dronesOnly.mode, "drone");
+  assert.match(dronesOnly.detail, /Packager/);
 });

@@ -5,18 +5,38 @@
 let images = {};
 let names = {};
 let map = null;
+let layers = {};
+let galleries = {};
 
 export function setImages(json, data) {
   images = json.images || {};
   map = json.map || null;
+  layers = json.layers || {};
+  galleries = json.gallery || {};
   names = {};
   for (const group of ["items", "machines", "extractors", "generators"]) {
     for (const [id, v] of Object.entries(data[group] || {})) names[id] = v.name;
   }
 }
 
-export function mapImage() {
-  return map;
+/** The in-game map, or another full-world layer ("biome"). */
+export function mapImage(layer = "map") {
+  return layer === "map" ? map : layers[layer] || null;
+}
+
+/** Screenshots from the wiki for an item or building: [{title, full, thumb, w, h}]. */
+export function galleryOf(id) {
+  return galleries[id] || [];
+}
+
+/** A strip of screenshots that opens the full picture in a new tab. */
+export function galleryHtml(id, { max = 8, title = "Pictures from the Satisfactory Wiki" } = {}) {
+  const list = galleryOf(id).slice(0, max);
+  if (!list.length) return "";
+  return `<figure class="gallery"><figcaption>${esc(title)}</figcaption><div class="gstrip">${list.map((g) =>
+    `<a href="${esc(g.full)}" target="_blank" rel="noopener noreferrer" class="gshot" title="${esc(g.title)}">
+      <img src="${esc(g.thumb)}" alt="${esc(nameOf(id) + ": " + g.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('a').remove()">
+      <span>${esc(g.title)}</span></a>`).join("")}</div></figure>`;
 }
 
 /** Picture id for a building by display name (logistics list or game data). */

@@ -38,7 +38,7 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `You are an expert Satisfactory (1.0) factory planner.
+const SYSTEM = `You are an expert Satisfactory (1.2) factory planner.
 You receive a production plan that a linear-programming optimiser already computed,
 resource nodes the player chose on the map, the current factory site, outposts and
 proposed transport routes. Coordinates are metres on the in-game map; x grows east, y grows south.

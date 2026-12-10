@@ -6,6 +6,14 @@
 "width": 5000,
 "height": 5000
 },
+"layers": {
+"biome": {
+"full": "https://satisfactory.wiki.gg/images/Biome_Map.jpg?5a7a1a",
+"medium": "https://satisfactory.wiki.gg/images/thumb/Biome_Map.jpg/2500px-Biome_Map.jpg?5a7a1a",
+"width": 5000,
+"height": 5000
+}
+},
 "images": {
 "BP_EqDescZipLine_C": {
 "full": "https://satisfactory.wiki.gg/images/Zipline.png?198d53",
@@ -783,6 +791,26 @@
 "full": "https://satisfactory.wiki.gg/images/Wood.png?729069",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Wood.png/64px-Wood.png?729069"
 },
+"bld:Block Signal": {
+"full": "https://satisfactory.wiki.gg/images/Block_Signal.png?48c89c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Block_Signal.png/64px-Block_Signal.png?48c89c"
+},
+"bld:Blueprint Designer": {
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_Mk.1.png?6fb932",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_Mk.1.png/64px-Blueprint_Designer_Mk.1.png?6fb932"
+},
+"bld:Blueprint Designer Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_Mk.2.png?1db1f3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_Mk.2.png/64px-Blueprint_Designer_Mk.2.png?1db1f3"
+},
+"bld:Blueprint Designer Mk.3": {
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_Mk.3.png?b0aa6b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_Mk.3.png/64px-Blueprint_Designer_Mk.3.png?b0aa6b"
+},
+"bld:Buffer Stop": {
+"full": "https://satisfactory.wiki.gg/images/Buffer_Stop.png?35aeba",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Buffer_Stop.png/64px-Buffer_Stop.png?35aeba"
+},
 "bld:Conveyor Belt Mk.1": {
 "full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.1.png?b2ac54",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.1.png/64px-Conveyor_Belt_Mk.1.png?b2ac54"
@@ -807,9 +835,33 @@
 "full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.6.png?64e8e7",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.6.png/64px-Conveyor_Belt_Mk.6.png?64e8e7"
 },
+"bld:Conveyor Lift Floor Hole": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Floor_Hole.png?d653c8",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Floor_Hole.png/64px-Conveyor_Lift_Floor_Hole.png?d653c8"
+},
 "bld:Conveyor Lift Mk.1": {
 "full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.1.png?5ea9e9",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.1.png/64px-Conveyor_Lift_Mk.1.png?5ea9e9"
+},
+"bld:Conveyor Lift Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.2.png?f2ac86",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.2.png/64px-Conveyor_Lift_Mk.2.png?f2ac86"
+},
+"bld:Conveyor Lift Mk.3": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.3.png?e7b5fc",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.3.png/64px-Conveyor_Lift_Mk.3.png?e7b5fc"
+},
+"bld:Conveyor Lift Mk.4": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.4.png?68c784",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.4.png/64px-Conveyor_Lift_Mk.4.png?68c784"
+},
+"bld:Conveyor Lift Mk.5": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.5.png?b80081",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.5.png/64px-Conveyor_Lift_Mk.5.png?b80081"
+},
+"bld:Conveyor Lift Mk.6": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Lift_Mk.6.png?7f9a69",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Lift_Mk.6.png/64px-Conveyor_Lift_Mk.6.png?7f9a69"
 },
 "bld:Conveyor Merger": {
 "full": "https://satisfactory.wiki.gg/images/Conveyor_Merger.png?c019d0",
@@ -823,6 +875,10 @@
 "full": "https://satisfactory.wiki.gg/images/Conveyor_Splitter.png?4061c2",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Splitter.png/64px-Conveyor_Splitter.png?4061c2"
 },
+"bld:Conveyor Wall Hole": {
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Wall_Hole.png?4540b6",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Wall_Hole.png/64px-Conveyor_Wall_Hole.png?4540b6"
+},
 "bld:Drone": {
 "full": "https://satisfactory.wiki.gg/images/Drone.png?3b7b04",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Drone.png/64px-Drone.png?3b7b04"
@@ -835,6 +891,18 @@
 "full": "https://satisfactory.wiki.gg/images/Electric_Locomotive.png?8ea34a",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Electric_Locomotive.png/64px-Electric_Locomotive.png?8ea34a"
 },
+"bld:Empty Platform": {
+"full": "https://satisfactory.wiki.gg/images/Empty_Platform.png?7810cd",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Empty_Platform.png/64px-Empty_Platform.png?7810cd"
+},
+"bld:Empty Platform With Catwalk": {
+"full": "https://satisfactory.wiki.gg/images/Empty_Platform_With_Catwalk.png?d823a2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Empty_Platform_With_Catwalk.png/64px-Empty_Platform_With_Catwalk.png?d823a2"
+},
+"bld:Explorer": {
+"full": "https://satisfactory.wiki.gg/images/Explorer.png?cff9b1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Explorer.png/64px-Explorer.png?cff9b1"
+},
 "bld:Fluid Buffer": {
 "full": "https://satisfactory.wiki.gg/images/Fluid_Buffer.png?72de99",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Buffer.png/64px-Fluid_Buffer.png?72de99"
@@ -842,6 +910,14 @@
 "bld:Fluid Freight Platform": {
 "full": "https://satisfactory.wiki.gg/images/Fluid_Freight_Platform.png?8902df",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Freight_Platform.png/64px-Fluid_Freight_Platform.png?8902df"
+},
+"bld:Fluid Truck": {
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck.png?cc1951",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck.png/64px-Fluid_Truck.png?cc1951"
+},
+"bld:Fluid Truck Station": {
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck_Station.png?7cd344",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck_Station.png/64px-Fluid_Truck_Station.png?7cd344"
 },
 "bld:Foundation 4m (FICSIT)": {
 "full": "https://satisfactory.wiki.gg/images/Foundation_4m_%28FICSIT%29.png?b523eb",
@@ -855,6 +931,10 @@
 "full": "https://satisfactory.wiki.gg/images/Freight_Platform.png?27866a",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Platform.png/64px-Freight_Platform.png?27866a"
 },
+"bld:Hypertube": {
+"full": "https://satisfactory.wiki.gg/images/Hyper_Tube.png?dd2687",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hyper_Tube.png/64px-Hyper_Tube.png?dd2687"
+},
 "bld:Industrial Fluid Buffer": {
 "full": "https://satisfactory.wiki.gg/images/Industrial_Fluid_Buffer.png?55da92",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Industrial_Fluid_Buffer.png/64px-Industrial_Fluid_Buffer.png?55da92"
@@ -862,6 +942,18 @@
 "bld:Industrial Storage Container": {
 "full": "https://satisfactory.wiki.gg/images/Industrial_Storage_Container.png?822b63",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Industrial_Storage_Container.png/64px-Industrial_Storage_Container.png?822b63"
+},
+"bld:Path Signal": {
+"full": "https://satisfactory.wiki.gg/images/Path_Signal.png?556841",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Path_Signal.png/64px-Path_Signal.png?556841"
+},
+"bld:Pipeline Floor Hole": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Floor_Hole.png?d39fae",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Floor_Hole.png/64px-Pipeline_Floor_Hole.png?d39fae"
+},
+"bld:Pipeline Junction Cross": {
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Junction.png?867cb3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Junction.png/64px-Pipeline_Junction.png?867cb3"
 },
 "bld:Pipeline Mk.1": {
 "full": "https://satisfactory.wiki.gg/images/Pipeline_Mk.1.png?3f4c66",
@@ -883,17 +975,65 @@
 "full": "https://satisfactory.wiki.gg/images/Pipeline_Support.png?7b7518",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Support.png/64px-Pipeline_Support.png?7b7518"
 },
+"bld:Power Line": {
+"full": "https://satisfactory.wiki.gg/images/Power_Line.png?d64b2c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Line.png/64px-Power_Line.png?d64b2c"
+},
+"bld:Power Pole Mk.1": {
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.1.png?96f12d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.1.png/64px-Power_Pole_Mk.1.png?96f12d"
+},
+"bld:Power Pole Mk.2": {
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.2.png?4ec06d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.2.png/64px-Power_Pole_Mk.2.png?4ec06d"
+},
+"bld:Power Pole Mk.3": {
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.3.png?8e3244",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.3.png/64px-Power_Pole_Mk.3.png?8e3244"
+},
 "bld:Power Shard": {
 "full": "https://satisfactory.wiki.gg/images/Power_Shard.png?fbe8b6",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Shard.png/64px-Power_Shard.png?fbe8b6"
+},
+"bld:Power Storage": {
+"full": "https://satisfactory.wiki.gg/images/Power_Storage.png?a55f70",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Storage.png/64px-Power_Storage.png?a55f70"
+},
+"bld:Power Switch": {
+"full": "https://satisfactory.wiki.gg/images/Power_Switch.png?a6b27a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Switch.png/64px-Power_Switch.png?a6b27a"
+},
+"bld:Programmable Splitter": {
+"full": "https://satisfactory.wiki.gg/images/Programmable_Splitter.png?4bf15c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Programmable_Splitter.png/64px-Programmable_Splitter.png?4bf15c"
+},
+"bld:Radar Tower": {
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower.png?2661b5",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower.png/64px-Radar_Tower.png?2661b5"
 },
 "bld:Railway": {
 "full": "https://satisfactory.wiki.gg/images/Railway.png?13e1c3",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Railway.png/64px-Railway.png?13e1c3"
 },
+"bld:Resource Well Extractor": {
+"full": "https://satisfactory.wiki.gg/images/Resource_Well_Extractor.png?86a2b9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Resource_Well_Extractor.png/64px-Resource_Well_Extractor.png?86a2b9"
+},
+"bld:Resource Well Pressurizer": {
+"full": "https://satisfactory.wiki.gg/images/Resource_Well_Pressurizer.png?678c79",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Resource_Well_Pressurizer.png/64px-Resource_Well_Pressurizer.png?678c79"
+},
+"bld:Smart Splitter": {
+"full": "https://satisfactory.wiki.gg/images/Smart_Splitter.png?f088eb",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smart_Splitter.png/64px-Smart_Splitter.png?f088eb"
+},
 "bld:Storage Container": {
 "full": "https://satisfactory.wiki.gg/images/Storage_Container.png?ab0f64",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Storage_Container.png/64px-Storage_Container.png?ab0f64"
+},
+"bld:Tractor": {
+"full": "https://satisfactory.wiki.gg/images/Tractor.png?dca3af",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Tractor.png/64px-Tractor.png?dca3af"
 },
 "bld:Train Station": {
 "full": "https://satisfactory.wiki.gg/images/Train_Station.png?9a06ba",
@@ -907,9 +1047,1469 @@
 "full": "https://satisfactory.wiki.gg/images/Truck_Station.png?98f43c",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Station.png/64px-Truck_Station.png?98f43c"
 },
+"bld:Truck Vehicle Path": {
+"full": "https://satisfactory.wiki.gg/images/Truck_Vehicle_Path.png?4d9f8c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Vehicle_Path.png/64px-Truck_Vehicle_Path.png?4d9f8c"
+},
 "bld:Valve": {
 "full": "https://satisfactory.wiki.gg/images/Valve.png?9340bd",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Valve.png/64px-Valve.png?9340bd"
 }
+},
+"gallery": {
+"BP_EqDescZipLine_C": [
+{
+"title": "Improved Particle FX - Forward",
+"full": "https://satisfactory.wiki.gg/images/Zipline_Improved_Particle_FX_-_Forward.png?5eff52",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Zipline_Improved_Particle_FX_-_Forward.png/480px-Zipline_Improved_Particle_FX_-_Forward.png?5eff52",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Improved Particle FX - Rearward",
+"full": "https://satisfactory.wiki.gg/images/Zipline_Improved_Particle_FX_-_Rearward.png?20475d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Zipline_Improved_Particle_FX_-_Rearward.png/480px-Zipline_Improved_Particle_FX_-_Rearward.png?20475d",
+"w": 1920,
+"h": 1080
+}
+],
+"BP_EquipmentDescriptorJetPack_C": [
+{
+"title": "Fuel Heights 1.0",
+"full": "https://satisfactory.wiki.gg/images/Jetpack_Fuel_Heights_1.0.png?4a0350",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Jetpack_Fuel_Heights_1.0.png/480px-Jetpack_Fuel_Heights_1.0.png?4a0350",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Preferred Fuel - Inventory",
+"full": "https://satisfactory.wiki.gg/images/Jetpack_Preferred_Fuel_-_Inventory.png?d3e795",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Jetpack_Preferred_Fuel_-_Inventory.png/480px-Jetpack_Preferred_Fuel_-_Inventory.png?d3e795",
+"w": 565,
+"h": 450
+},
+{
+"title": "Preferred Fuel - UI",
+"full": "https://satisfactory.wiki.gg/images/Jetpack_Preferred_Fuel_-_UI.png?6025df",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Jetpack_Preferred_Fuel_-_UI.png/480px-Jetpack_Preferred_Fuel_-_UI.png?6025df",
+"w": 565,
+"h": 617
+}
+],
+"BP_EquipmentDescriptorNobeliskDetonator_C": [
+{
+"title": "Rock removal",
+"full": "https://satisfactory.wiki.gg/images/Nobelisk_Detonator_rock_removal.png?e89389",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Nobelisk_Detonator_rock_removal.png/480px-Nobelisk_Detonator_rock_removal.png?e89389",
+"w": 1283,
+"h": 851
+}
+],
+"BP_EquipmentDescriptorObjectScanner_C": [
+{
+"title": "In game",
+"full": "https://satisfactory.wiki.gg/images/Object_Scanner_in_game.png?482023",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Object_Scanner_in_game.png/480px-Object_Scanner_in_game.png?482023",
+"w": 1600,
+"h": 900
+}
+],
+"BP_ItemDescriptorPortableMiner_C": [
+{
+"title": "On Iron node",
+"full": "https://satisfactory.wiki.gg/images/Portable_Miner_on_Iron_node.jpg?1c9fec",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Portable_Miner_on_Iron_node.jpg/480px-Portable_Miner_on_Iron_node.jpg?1c9fec",
+"w": 1224,
+"h": 684
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Portable_Miner_UI.jpg?f7407d",
+"thumb": "https://satisfactory.wiki.gg/images/Portable_Miner_UI.jpg?f7407d",
+"w": 459,
+"h": 471
+}
+],
+"Desc_AssemblerMk1_C": [
+{
+"title": "Back",
+"full": "https://satisfactory.wiki.gg/images/Assembler_Back.png?56c9fe",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Assembler_Back.png/480px-Assembler_Back.png?56c9fe",
+"w": 1280,
+"h": 720
+},
+{
+"title": "Front",
+"full": "https://satisfactory.wiki.gg/images/Assembler_Front.png?647bcc",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Assembler_Front.png/480px-Assembler_Front.png?647bcc",
+"w": 1280,
+"h": 720
+},
+{
+"title": "Side",
+"full": "https://satisfactory.wiki.gg/images/Assembler_Side.png?a07e9f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Assembler_Side.png/480px-Assembler_Side.png?a07e9f",
+"w": 1280,
+"h": 720
+}
+],
+"Desc_Berry_C": [
+{
+"title": "Flower",
+"full": "https://satisfactory.wiki.gg/images/Paleberry_Flower.png?225902",
+"thumb": "https://satisfactory.wiki.gg/images/Paleberry_Flower.png?225902",
+"w": 457,
+"h": 457
+}
+],
+"Desc_Biofuel_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Solid_Biofuel_production.jpg?b8ab19",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Solid_Biofuel_production.jpg/480px-Solid_Biofuel_production.jpg?b8ab19",
+"w": 1457,
+"h": 565
+}
+],
+"Desc_Blender_C": [
+{
+"title": "Arms2",
+"full": "https://satisfactory.wiki.gg/images/Blender_Arms2.png?8f696d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blender_Arms2.png/480px-Blender_Arms2.png?8f696d",
+"w": 1280,
+"h": 720
+},
+{
+"title": "Back",
+"full": "https://satisfactory.wiki.gg/images/Blender_Back.png?5f79f8",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blender_Back.png/480px-Blender_Back.png?5f79f8",
+"w": 1280,
+"h": 720
+}
+],
+"Desc_Cement_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Concrete_production.png?f37f74",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Concrete_production.png/480px-Concrete_production.png?f37f74",
+"w": 1402,
+"h": 575
+},
+{
+"title": "Setup 1",
+"full": "https://satisfactory.wiki.gg/images/Concrete_setup_1.jpg?39d9d0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Concrete_setup_1.jpg/480px-Concrete_setup_1.jpg?39d9d0",
+"w": 775,
+"h": 744
+}
+],
+"Desc_Chainsaw_C": [
+{
+"title": "And trees",
+"full": "https://satisfactory.wiki.gg/images/Chainsaw_and_trees.jpg?2c46d1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Chainsaw_and_trees.jpg/480px-Chainsaw_and_trees.jpg?2c46d1",
+"w": 1078,
+"h": 860
+}
+],
+"Desc_Coal_C": [
+{
+"title": "Deposit",
+"full": "https://satisfactory.wiki.gg/images/Coal_deposit.jpg?94319d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_deposit.jpg/480px-Coal_deposit.jpg?94319d",
+"w": 2682,
+"h": 2098
+},
+{
+"title": "Generator Manifold 2",
+"full": "https://satisfactory.wiki.gg/images/Coal_Generator_Manifold_2.png?49eb90",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Generator_Manifold_2.png/480px-Coal_Generator_Manifold_2.png?49eb90",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Generator Schematic",
+"full": "https://satisfactory.wiki.gg/images/Coal_Generator_Schematic.png?51a782",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Generator_Schematic.png/480px-Coal_Generator_Schematic.png?51a782",
+"w": 657,
+"h": 957
+},
+{
+"title": "Generator x 16 + Water Extractor x 6",
+"full": "https://satisfactory.wiki.gg/images/Coal_Generator_x_16_%2B_Water_Extractor_x_6.png?9f031f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Generator_x_16_%2B_Water_Extractor_x_6.png/480px-Coal_Generator_x_16_%2B_Water_Extractor_x_6.png?9f031f",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Nodes",
+"full": "https://satisfactory.wiki.gg/images/Coal_Nodes.jpg?53deff",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Nodes.jpg/480px-Coal_Nodes.jpg?53deff",
+"w": 4339,
+"h": 2025
+},
+{
+"title": "Power Mk2 Split",
+"full": "https://satisfactory.wiki.gg/images/Coal_Power_Mk2_Split.png?976842",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Power_Mk2_Split.png/480px-Coal_Power_Mk2_Split.png?976842",
+"w": 960,
+"h": 540
+},
+{
+"title": "Power belts and pipes",
+"full": "https://satisfactory.wiki.gg/images/Coal_Power_belts_and_pipes.png?cd0b2d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Power_belts_and_pipes.png/480px-Coal_Power_belts_and_pipes.png?cd0b2d",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Power elevated",
+"full": "https://satisfactory.wiki.gg/images/Coal_Power_elevated.png?3f663d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Coal_Power_elevated.png/480px-Coal_Power_elevated.png?3f663d",
+"w": 1600,
+"h": 900
+}
+],
+"Desc_ComputerSuper_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Supercomputer_production.png?eef7b1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Supercomputer_production.png/480px-Supercomputer_production.png?eef7b1",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Production plan",
+"full": "https://satisfactory.wiki.gg/images/Supercomputer_production_plan.png?727e62",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Supercomputer_production_plan.png/480px-Supercomputer_production_plan.png?727e62",
+"w": 902,
+"h": 687
+},
+{
+"title": "Production schematic",
+"full": "https://satisfactory.wiki.gg/images/Supercomputer_production_schematic.png?26a68d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Supercomputer_production_schematic.png/480px-Supercomputer_production_schematic.png?26a68d",
+"w": 1851,
+"h": 1087
+}
+],
+"Desc_Computer_C": [
+{
+"title": "And HMF starter production",
+"full": "https://satisfactory.wiki.gg/images/Computer_and_HMF_starter_production.png?c07da6",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Computer_and_HMF_starter_production.png/480px-Computer_and_HMF_starter_production.png?c07da6",
+"w": 1473,
+"h": 893
+},
+{
+"title": "Starter production schematic",
+"full": "https://satisfactory.wiki.gg/images/Computer_starter_production_schematic.png?63ef4d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Computer_starter_production_schematic.png/480px-Computer_starter_production_schematic.png?63ef4d",
+"w": 1855,
+"h": 752
+}
+],
+"Desc_ConstructorMk1_C": [
+{
+"title": "Near Limestone node",
+"full": "https://satisfactory.wiki.gg/images/Constructor_near_Limestone_node.jpg?700186",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Constructor_near_Limestone_node.jpg/480px-Constructor_near_Limestone_node.jpg?700186",
+"w": 1600,
+"h": 900
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Constructor_UI.jpg?611910",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Constructor_UI.jpg/480px-Constructor_UI.jpg?611910",
+"w": 690,
+"h": 415
+}
+],
+"Desc_Converter_C": [
+{
+"title": "Diagram",
+"full": "https://satisfactory.wiki.gg/images/Converter_diagram.png?675c49",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Converter_diagram.png/480px-Converter_diagram.png?675c49",
+"w": 662,
+"h": 1422
+}
+],
+"Desc_CoolingSystem_C": [
+{
+"title": "Layout",
+"full": "https://satisfactory.wiki.gg/images/Cooling_System_layout.jpg?ba1cfa",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Cooling_System_layout.jpg/480px-Cooling_System_layout.jpg?ba1cfa",
+"w": 1996,
+"h": 2076
+}
+],
+"Desc_ElectromagneticControlRod_C": [
+{
+"title": "Stackable layout",
+"full": "https://satisfactory.wiki.gg/images/Electromagnetic_Control_Rod_stackable_layout.jpg?adf44b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Electromagnetic_Control_Rod_stackable_layout.jpg/480px-Electromagnetic_Control_Rod_stackable_layout.jpg?adf44b",
+"w": 2426,
+"h": 1907
+},
+{
+"title": "Stackable layout MK1",
+"full": "https://satisfactory.wiki.gg/images/Electromagnetic_Control_Rod_stackable_layout_MK1.jpg?273772",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Electromagnetic_Control_Rod_stackable_layout_MK1.jpg/480px-Electromagnetic_Control_Rod_stackable_layout_MK1.jpg?273772",
+"w": 2027,
+"h": 1800
+}
+],
+"Desc_GeneratorBiomass_Automated_C": [
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Biomass_Burner_UI.jpg?ecee02",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Biomass_Burner_UI.jpg/480px-Biomass_Burner_UI.jpg?ecee02",
+"w": 1031,
+"h": 740
+}
+],
+"Desc_Gunpowder_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Black_Powder_production.png?17282f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Black_Powder_production.png/480px-Black_Powder_production.png?17282f",
+"w": 1418,
+"h": 900
+}
+],
+"Desc_HadronCollider_C": [
+{
+"title": "Plutonium setup",
+"full": "https://satisfactory.wiki.gg/images/Particle_Accelerator_plutonium_setup.jpg?617e18",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Particle_Accelerator_plutonium_setup.jpg/480px-Particle_Accelerator_plutonium_setup.jpg?617e18",
+"w": 1920,
+"h": 1080
+}
+],
+"Desc_IronPlateReinforced_C": [
+{
+"title": "And Rotor production",
+"full": "https://satisfactory.wiki.gg/images/Reinforced_Iron_Plate_and_Rotor_production.png?b8ec5d",
+"thumb": "https://satisfactory.wiki.gg/images/Reinforced_Iron_Plate_and_Rotor_production.png?b8ec5d",
+"w": 461,
+"h": 778
+}
+],
+"Desc_IronPlate_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Iron_Plate_production.jpg?1f6b1e",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Iron_Plate_production.jpg/480px-Iron_Plate_production.jpg?1f6b1e",
+"w": 1600,
+"h": 519
+}
+],
+"Desc_IronRod_C": [
+{
+"title": "Production 1",
+"full": "https://satisfactory.wiki.gg/images/Iron_Rod_production_1.jpg?babfae",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Iron_Rod_production_1.jpg/480px-Iron_Rod_production_1.jpg?babfae",
+"w": 1460,
+"h": 526
+},
+{
+"title": "Production 2",
+"full": "https://satisfactory.wiki.gg/images/Iron_Rod_production_2.jpg?c8c884",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Iron_Rod_production_2.jpg/480px-Iron_Rod_production_2.jpg?c8c884",
+"w": 1432,
+"h": 746
+}
+],
+"Desc_IronScrew_C": [
+{
+"title": "Logistic",
+"full": "https://satisfactory.wiki.gg/images/Screws_logistic.png?f690f0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Screws_logistic.png/480px-Screws_logistic.png?f690f0",
+"w": 949,
+"h": 415
+}
+],
+"Desc_Leaves_C": [
+{
+"title": "At Rocky Desert",
+"full": "https://satisfactory.wiki.gg/images/Leaves_at_Rocky_Desert.jpg?dcb93f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Leaves_at_Rocky_Desert.jpg/480px-Leaves_at_Rocky_Desert.jpg?dcb93f",
+"w": 1143,
+"h": 704
+}
+],
+"Desc_LiquidFuel_C": [
+{
+"title": "Alts",
+"full": "https://satisfactory.wiki.gg/images/Fuel_alts.png?2b5bf5",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fuel_alts.png/480px-Fuel_alts.png?2b5bf5",
+"w": 900,
+"h": 689
+},
+{
+"title": "Gen Side",
+"full": "https://satisfactory.wiki.gg/images/Fuel_Gen_Side.png?b24505",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fuel_Gen_Side.png/480px-Fuel_Gen_Side.png?b24505",
+"w": 1920,
+"h": 1080
+}
+],
+"Desc_LiquidTurboFuel_C": [
+{
+"title": "Power module",
+"full": "https://satisfactory.wiki.gg/images/Turbofuel_Power_module.png?56d257",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbofuel_Power_module.png/480px-Turbofuel_Power_module.png?56d257",
+"w": 1039,
+"h": 900
+},
+{
+"title": "Production schematic",
+"full": "https://satisfactory.wiki.gg/images/Turbofuel_production_schematic.png?4c955c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbofuel_production_schematic.png/480px-Turbofuel_production_schematic.png?4c955c",
+"w": 900,
+"h": 725
+}
+],
+"Desc_ManufacturerMk1_C": [
+{
+"title": "Manifold behind",
+"full": "https://satisfactory.wiki.gg/images/Manufacturer_manifold_behind.png?921ae1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Manufacturer_manifold_behind.png/480px-Manufacturer_manifold_behind.png?921ae1",
+"w": 1581,
+"h": 617
+},
+{
+"title": "Manifold side",
+"full": "https://satisfactory.wiki.gg/images/Manufacturer_manifold_side.png?5a9393",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Manufacturer_manifold_side.png/480px-Manufacturer_manifold_side.png?5a9393",
+"w": 1340,
+"h": 839
+}
+],
+"Desc_ModularFrame_C": [
+{
+"title": "Light",
+"full": "https://satisfactory.wiki.gg/images/Modular_Frame_Light.png?bea4d0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Modular_Frame_Light.png/480px-Modular_Frame_Light.png?bea4d0",
+"w": 777,
+"h": 777
+}
+],
+"Desc_MotorLightweight_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Turbo_Motor_production.png?7423b4",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbo_Motor_production.png/480px-Turbo_Motor_production.png?7423b4",
+"w": 917,
+"h": 731
+},
+{
+"title": "Production plan",
+"full": "https://satisfactory.wiki.gg/images/Turbo_Motor_production_plan.png?bc9cb3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbo_Motor_production_plan.png/480px-Turbo_Motor_production_plan.png?bc9cb3",
+"w": 1125,
+"h": 505
+},
+{
+"title": "Schematic simplified",
+"full": "https://satisfactory.wiki.gg/images/Turbo_Motor_schematic_simplified.png?fd27c1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbo_Motor_schematic_simplified.png/480px-Turbo_Motor_schematic_simplified.png?fd27c1",
+"w": 1599,
+"h": 649
+},
+{
+"title": "Stackable layout",
+"full": "https://satisfactory.wiki.gg/images/Turbo_Motor_stackable_layout.jpg?24f8b6",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Turbo_Motor_stackable_layout.jpg/480px-Turbo_Motor_stackable_layout.jpg?24f8b6",
+"w": 3466,
+"h": 1798
+}
+],
+"Desc_Motor_C": [
+{
+"title": "And Stator production schematic",
+"full": "https://satisfactory.wiki.gg/images/Motor_and_Stator_production_schematic.png?170fdb",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Motor_and_Stator_production_schematic.png/480px-Motor_and_Stator_production_schematic.png?170fdb",
+"w": 865,
+"h": 638
+},
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Motor_production.png?376e5c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Motor_production.png/480px-Motor_production.png?376e5c",
+"w": 1365,
+"h": 746
+},
+{
+"title": "Production module",
+"full": "https://satisfactory.wiki.gg/images/Motor_production_module.png?82ef25",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Motor_production_module.png/480px-Motor_production_module.png?82ef25",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Production plan",
+"full": "https://satisfactory.wiki.gg/images/Motor_production_plan.png?307462",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Motor_production_plan.png/480px-Motor_production_plan.png?307462",
+"w": 1078,
+"h": 324
+}
+],
+"Desc_Mycelia_C": [
+{
+"title": "On the ground",
+"full": "https://satisfactory.wiki.gg/images/Mycelia_on_the_ground.png?8ec1a7",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Mycelia_on_the_ground.png/480px-Mycelia_on_the_ground.png?8ec1a7",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Sources",
+"full": "https://satisfactory.wiki.gg/images/Mycelia_sources.png?c20af0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Mycelia_sources.png/480px-Mycelia_sources.png?c20af0",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Tree",
+"full": "https://satisfactory.wiki.gg/images/Mycelia_tree.jpg?ad4db4",
+"thumb": "https://satisfactory.wiki.gg/images/Mycelia_tree.jpg?ad4db4",
+"w": 419,
+"h": 708
+}
+],
+"Desc_NitrogenGas_C": [
+{
+"title": "Arrangement on the map",
+"full": "https://satisfactory.wiki.gg/images/Nitrogen_Gas_Arrangement_on_the_map.png?812ff3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Nitrogen_Gas_Arrangement_on_the_map.png/480px-Nitrogen_Gas_Arrangement_on_the_map.png?812ff3",
+"w": 989,
+"h": 938
+}
+],
+"Desc_NobeliskExplosive_C": [
+{
+"title": "Detonator text",
+"full": "https://satisfactory.wiki.gg/images/Nobelisk_detonator_text.png?fb1737",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Nobelisk_detonator_text.png/480px-Nobelisk_detonator_text.png?fb1737",
+"w": 836,
+"h": 1080
+}
+],
+"Desc_NuclearFuelRod_C": [
+{
+"title": "Stackable layout",
+"full": "https://satisfactory.wiki.gg/images/Uranium_Fuel_Rod_stackable_layout.jpg?ce06b2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_Fuel_Rod_stackable_layout.jpg/480px-Uranium_Fuel_Rod_stackable_layout.jpg?ce06b2",
+"w": 2338,
+"h": 1957
+}
+],
+"Desc_NuclearWaste_C": [
+{
+"title": "In Water Extractor",
+"full": "https://satisfactory.wiki.gg/images/Uranium_Waste_in_Water_Extractor.png?3ee60a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_Waste_in_Water_Extractor.png/480px-Uranium_Waste_in_Water_Extractor.png?3ee60a",
+"w": 1477,
+"h": 841
+}
+],
+"Desc_OilPump_C": [
+{
+"title": "Back",
+"full": "https://satisfactory.wiki.gg/images/Oil_Extractor_Back.png?ca9784",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Oil_Extractor_Back.png/480px-Oil_Extractor_Back.png?ca9784",
+"w": 1280,
+"h": 720
+},
+{
+"title": "Front",
+"full": "https://satisfactory.wiki.gg/images/Oil_Extractor_Front.png?75c991",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Oil_Extractor_Front.png/480px-Oil_Extractor_Front.png?75c991",
+"w": 1280,
+"h": 720
+}
+],
+"Desc_OilRefinery_C": [
+{
+"title": "Block plan",
+"full": "https://satisfactory.wiki.gg/images/Refinery_block_plan.png?57b91a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Refinery_block_plan.png/480px-Refinery_block_plan.png?57b91a",
+"w": 1122,
+"h": 251
+},
+{
+"title": "Overview",
+"full": "https://satisfactory.wiki.gg/images/Refinery_overview.png?61e5a1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Refinery_overview.png/480px-Refinery_overview.png?61e5a1",
+"w": 1600,
+"h": 624
+}
+],
+"Desc_OreBauxite_C": [
+{
+"title": "Deposit",
+"full": "https://satisfactory.wiki.gg/images/Bauxite_deposit.png?b84fff",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Bauxite_deposit.png/480px-Bauxite_deposit.png?b84fff",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Deposit closeup",
+"full": "https://satisfactory.wiki.gg/images/Bauxite_deposit_closeup.png?3403df",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Bauxite_deposit_closeup.png/480px-Bauxite_deposit_closeup.png?3403df",
+"w": 1366,
+"h": 768
+},
+{
+"title": "Node",
+"full": "https://satisfactory.wiki.gg/images/Bauxite_Node.jpg?497321",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Bauxite_Node.jpg/480px-Bauxite_Node.jpg?497321",
+"w": 1762,
+"h": 838
+}
+],
+"Desc_OreGold_C": [
+{
+"title": "On belt",
+"full": "https://satisfactory.wiki.gg/images/Caterium_Ore_on_belt.png?134a57",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Caterium_Ore_on_belt.png/480px-Caterium_Ore_on_belt.png?134a57",
+"w": 1920,
+"h": 1080
+}
+],
+"Desc_OreUranium_C": [
+{
+"title": "Deposits",
+"full": "https://satisfactory.wiki.gg/images/Uranium_deposits.png?596394",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_deposits.png/480px-Uranium_deposits.png?596394",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Ore node",
+"full": "https://satisfactory.wiki.gg/images/Uranium_ore_node.png?5fa6b4",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_ore_node.png/480px-Uranium_ore_node.png?5fa6b4",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Ore on ground",
+"full": "https://satisfactory.wiki.gg/images/Uranium_ore_on_ground.png?9ae3c7",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_ore_on_ground.png/480px-Uranium_ore_on_ground.png?9ae3c7",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Pellet production",
+"full": "https://satisfactory.wiki.gg/images/Uranium_Pellet_production.png?b4a8f4",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Uranium_Pellet_production.png/480px-Uranium_Pellet_production.png?b4a8f4",
+"w": 916,
+"h": 900
+}
+],
+"Desc_Packager_C": [
+{
+"title": "Setup",
+"full": "https://satisfactory.wiki.gg/images/Packager_setup.jpg?63a013",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Packager_setup.jpg/480px-Packager_setup.jpg?63a013",
+"w": 1920,
+"h": 1080
+}
+],
+"Desc_Plastic_C": [
+{
+"title": "Choking hazard",
+"full": "https://satisfactory.wiki.gg/images/Plastic_choking_hazard.png?a4bdd2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Plastic_choking_hazard.png/480px-Plastic_choking_hazard.png?a4bdd2",
+"w": 1142,
+"h": 752
+},
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Plastic_production.png?1fb936",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Plastic_production.png/480px-Plastic_production.png?1fb936",
+"w": 1126,
+"h": 865
+},
+{
+"title": "Production plan",
+"full": "https://satisfactory.wiki.gg/images/Plastic_production_plan.png?1eeecc",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Plastic_production_plan.png/480px-Plastic_production_plan.png?1eeecc",
+"w": 940,
+"h": 854
+},
+{
+"title": "Production schematic",
+"full": "https://satisfactory.wiki.gg/images/Plastic_production_schematic.png?786015",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Plastic_production_schematic.png/480px-Plastic_production_schematic.png?786015",
+"w": 635,
+"h": 740
+}
+],
+"Desc_PlutoniumFuelRod_C": [
+{
+"title": "Stackable layout",
+"full": "https://satisfactory.wiki.gg/images/Plutonium_Fuel_Rod_stackable_layout.jpg?c19a4c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Plutonium_Fuel_Rod_stackable_layout.jpg/480px-Plutonium_Fuel_Rod_stackable_layout.jpg?c19a4c",
+"w": 5027,
+"h": 2015
+}
+],
+"Desc_QuantumEncoder_C": [
+{
+"title": "Diagonal",
+"full": "https://satisfactory.wiki.gg/images/Quantum_Encoder_Diagonal.png?9e54d5",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Quantum_Encoder_Diagonal.png/480px-Quantum_Encoder_Diagonal.png?9e54d5",
+"w": 1439,
+"h": 963
+},
+{
+"title": "In-game",
+"full": "https://satisfactory.wiki.gg/images/Quantum_Encoder_In-game.png?13e69f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Quantum_Encoder_In-game.png/480px-Quantum_Encoder_In-game.png?13e69f",
+"w": 757,
+"h": 432
+}
+],
+"Desc_Rotor_C": [
+{
+"title": "Early schematic",
+"full": "https://satisfactory.wiki.gg/images/Rotor_early_schematic.png?daf219",
+"thumb": "https://satisfactory.wiki.gg/images/Rotor_early_schematic.png?daf219",
+"w": 419,
+"h": 481
+}
+],
+"Desc_Rubber_C": [
+{
+"title": "Plastic loop",
+"full": "https://satisfactory.wiki.gg/images/Rubber_plastic_loop.png?7db2b1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Rubber_plastic_loop.png/480px-Rubber_plastic_loop.png?7db2b1",
+"w": 1329,
+"h": 1388
+},
+{
+"title": "Production plan",
+"full": "https://satisfactory.wiki.gg/images/Rubber_production_plan.png?337443",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Rubber_production_plan.png/480px-Rubber_production_plan.png?337443",
+"w": 965,
+"h": 869
+},
+{
+"title": "Production schematic",
+"full": "https://satisfactory.wiki.gg/images/Rubber_production_schematic.png?32e13a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Rubber_production_schematic.png/480px-Rubber_production_schematic.png?32e13a",
+"w": 649,
+"h": 829
+}
+],
+"Desc_SAM_C": [
+{
+"title": "Ingot",
+"full": "https://satisfactory.wiki.gg/images/SAM_Ingot.png?519e1e",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/SAM_Ingot.png/480px-SAM_Ingot.png?519e1e",
+"w": 512,
+"h": 512
+},
+{
+"title": "Node",
+"full": "https://satisfactory.wiki.gg/images/SAM_node.png?7fbb96",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/SAM_node.png/480px-SAM_node.png?7fbb96",
+"w": 1920,
+"h": 1036
+},
+{
+"title": "Ore Cluster",
+"full": "https://satisfactory.wiki.gg/images/SAM_Ore_Cluster.png?82c795",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/SAM_Ore_Cluster.png/480px-SAM_Ore_Cluster.png?82c795",
+"w": 2188,
+"h": 2160
+},
+{
+"title": "Release 1.0",
+"full": "https://satisfactory.wiki.gg/images/SAM_Release_1.0.png?331259",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/SAM_Release_1.0.png/480px-SAM_Release_1.0.png?331259",
+"w": 2048,
+"h": 1152
+}
+],
+"Desc_Silica_C": [
+{
+"title": "Production",
+"full": "https://satisfactory.wiki.gg/images/Silica_production.png?cad3b3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Silica_production.png/480px-Silica_production.png?cad3b3",
+"w": 1277,
+"h": 890
+}
+],
+"Desc_SmelterMk1_C": [
+{
+"title": "And Power Line",
+"full": "https://satisfactory.wiki.gg/images/Smelter_and_Power_Line.jpg?59e7b0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smelter_and_Power_Line.jpg/480px-Smelter_and_Power_Line.jpg?59e7b0",
+"w": 1050,
+"h": 731
+},
+{
+"title": "Hologram snap to guidelines",
+"full": "https://satisfactory.wiki.gg/images/Smelter_hologram_snap_to_guidelines.jpg?9f0be9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smelter_hologram_snap_to_guidelines.jpg/480px-Smelter_hologram_snap_to_guidelines.jpg?9f0be9",
+"w": 782,
+"h": 589
+},
+{
+"title": "UI craft",
+"full": "https://satisfactory.wiki.gg/images/Smelter_UI_craft.jpg?d93785",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smelter_UI_craft.jpg/480px-Smelter_UI_craft.jpg?d93785",
+"w": 1057,
+"h": 752
+},
+{
+"title": "UI product",
+"full": "https://satisfactory.wiki.gg/images/Smelter_UI_product.jpg?45d47b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smelter_UI_product.jpg/480px-Smelter_UI_product.jpg?45d47b",
+"w": 696,
+"h": 460
+},
+{
+"title": "UI select",
+"full": "https://satisfactory.wiki.gg/images/Smelter_UI_select.jpg?9dfd58",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smelter_UI_select.jpg/480px-Smelter_UI_select.jpg?9dfd58",
+"w": 792,
+"h": 748
+}
+],
+"Desc_Stone_C": [
+{
+"title": "Node",
+"full": "https://satisfactory.wiki.gg/images/Limestone_Node.jpg?ecee6e",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Limestone_Node.jpg/480px-Limestone_Node.jpg?ecee6e",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Vent",
+"full": "https://satisfactory.wiki.gg/images/Limestone_Vent.png?fd239f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Limestone_Vent.png/480px-Limestone_Vent.png?fd239f",
+"w": 687,
+"h": 1184
+}
+],
+"Desc_Sulfur_C": [
+{
+"title": "Deposit",
+"full": "https://satisfactory.wiki.gg/images/Sulfur_deposit.png?f2e24b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Sulfur_deposit.png/480px-Sulfur_deposit.png?f2e24b",
+"w": 992,
+"h": 1080
+},
+{
+"title": "Node",
+"full": "https://satisfactory.wiki.gg/images/Sulfur_node.png?b6ae0c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Sulfur_node.png/480px-Sulfur_node.png?b6ae0c",
+"w": 1299,
+"h": 1080
+},
+{
+"title": "Nodes northern forest",
+"full": "https://satisfactory.wiki.gg/images/Sulfur_nodes_northern_forest.png?fdddf0",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Sulfur_nodes_northern_forest.png/480px-Sulfur_nodes_northern_forest.png?fdddf0",
+"w": 2560,
+"h": 1080
+}
+],
+"Desc_WAT1_C": [
+{
+"title": "At Rocky Desert",
+"full": "https://satisfactory.wiki.gg/images/Somersloop_at_Rocky_Desert.jpg?68ccc9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Somersloop_at_Rocky_Desert.jpg/480px-Somersloop_at_Rocky_Desert.jpg?68ccc9",
+"w": 1492,
+"h": 869
+},
+{
+"title": "Hi-res crop",
+"full": "https://satisfactory.wiki.gg/images/Somersloop_hi-res_crop.png?434b93",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Somersloop_hi-res_crop.png/480px-Somersloop_hi-res_crop.png?434b93",
+"w": 512,
+"h": 512
+},
+{
+"title": "Screenshot",
+"full": "https://satisfactory.wiki.gg/images/Somersloop_screenshot.jpg?88af24",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Somersloop_screenshot.jpg/480px-Somersloop_screenshot.jpg?88af24",
+"w": 2560,
+"h": 1440
+},
+{
+"title": "Update 4",
+"full": "https://satisfactory.wiki.gg/images/Somersloop_update_4.png?65f6e3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Somersloop_update_4.png/480px-Somersloop_update_4.png?65f6e3",
+"w": 1920,
+"h": 1017
+}
+],
+"Desc_WAT2_C": [
+{
+"title": "Hi-res crop",
+"full": "https://satisfactory.wiki.gg/images/Mercer_Sphere_hi-res_crop.png?1c9be6",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Mercer_Sphere_hi-res_crop.png/480px-Mercer_Sphere_hi-res_crop.png?1c9be6",
+"w": 512,
+"h": 512
+},
+{
+"title": "Screenshot",
+"full": "https://satisfactory.wiki.gg/images/Mercer_Sphere_screenshot.jpg?a469bf",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Mercer_Sphere_screenshot.jpg/480px-Mercer_Sphere_screenshot.jpg?a469bf",
+"w": 2560,
+"h": 1440
+}
+],
+"Desc_WaterPump_C": [
+{
+"title": "U3",
+"full": "https://satisfactory.wiki.gg/images/Water_Extractor_U3.png?6a6070",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_Extractor_U3.png/480px-Water_Extractor_U3.png?6a6070",
+"w": 836,
+"h": 560
+}
+],
+"Desc_Water_C": [
+{
+"title": "Extractor snapping and rotation",
+"full": "https://satisfactory.wiki.gg/images/Water_extractor_snapping_and_rotation.png?4a9987",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_extractor_snapping_and_rotation.png/480px-Water_extractor_snapping_and_rotation.png?4a9987",
+"w": 1096,
+"h": 650
+},
+{
+"title": "Map",
+"full": "https://satisfactory.wiki.gg/images/Water_map.png?1c5f1a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_map.png/480px-Water_map.png?1c5f1a",
+"w": 2500,
+"h": 2500
+},
+{
+"title": "Well",
+"full": "https://satisfactory.wiki.gg/images/Water_well.png?90b607",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_well.png/480px-Water_well.png?90b607",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Well claimed",
+"full": "https://satisfactory.wiki.gg/images/Water_well_claimed.png?c21700",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_well_claimed.png/480px-Water_well_claimed.png?c21700",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Well claimed2",
+"full": "https://satisfactory.wiki.gg/images/Water_well_claimed2.png?4f631b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Water_well_claimed2.png/480px-Water_well_claimed2.png?4f631b",
+"w": 1920,
+"h": 1080
+}
+],
+"Desc_Wire_C": [
+{
+"title": "And Cable production",
+"full": "https://satisfactory.wiki.gg/images/Wire_and_Cable_production.jpg?7e0546",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Wire_and_Cable_production.jpg/480px-Wire_and_Cable_production.jpg?7e0546",
+"w": 1476,
+"h": 707
+}
+],
+"bld:Blueprint Designer": [
+{
+"title": "Control Bench With Storage Box",
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_Control_Bench_With_Storage_Box.png?96db43",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_Control_Bench_With_Storage_Box.png/480px-Blueprint_Designer_Control_Bench_With_Storage_Box.png?96db43",
+"w": 888,
+"h": 530
+},
+{
+"title": "Mk.1",
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_Mk.1.png?6fb932",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_Mk.1.png/480px-Blueprint_Designer_Mk.1.png?6fb932",
+"w": 512,
+"h": 512
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Blueprint_Designer_UI.png?16ee34",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Blueprint_Designer_UI.png/480px-Blueprint_Designer_UI.png?16ee34",
+"w": 888,
+"h": 530
+}
+],
+"bld:Conveyor Belt Mk.6": [
+{
+"title": "Unreleased",
+"full": "https://satisfactory.wiki.gg/images/Conveyor_Belt_Mk.6_unreleased.png?801688",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Conveyor_Belt_Mk.6_unreleased.png/480px-Conveyor_Belt_Mk.6_unreleased.png?801688",
+"w": 512,
+"h": 512
+}
+],
+"bld:Drone Port": [
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Drone_Port_UI.jpg?e5ba73",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Drone_Port_UI.jpg/480px-Drone_Port_UI.jpg?e5ba73",
+"w": 1212,
+"h": 614
+}
+],
+"bld:Electric Locomotive": [
+{
+"title": "& Freight Car, Parked",
+"full": "https://satisfactory.wiki.gg/images/Electric_Locomotive_%26_Freight_Car%2C_Parked.png?d40e68",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Electric_Locomotive_%26_Freight_Car%2C_Parked.png/480px-Electric_Locomotive_%26_Freight_Car%2C_Parked.png?d40e68",
+"w": 1920,
+"h": 1080
+}
+],
+"bld:Explorer": [
+{
+"title": "Vehicle Path",
+"full": "https://satisfactory.wiki.gg/images/Explorer_Vehicle_Path.png?73a474",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Explorer_Vehicle_Path.png/480px-Explorer_Vehicle_Path.png?73a474",
+"w": 512,
+"h": 512
+}
+],
+"bld:Fluid Buffer": [
+{
+"title": "Connection types",
+"full": "https://satisfactory.wiki.gg/images/Fluid_Buffer_connection_types.png?6db134",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Buffer_connection_types.png/480px-Fluid_Buffer_connection_types.png?6db134",
+"w": 693,
+"h": 573
+}
+],
+"bld:Fluid Truck": [
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck_UI.png?b1d817",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck_UI.png/480px-Fluid_Truck_UI.png?b1d817",
+"w": 979,
+"h": 684
+}
+],
+"bld:Fluid Truck Station": [
+{
+"title": "Operation",
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck_Station_Operation.png?acad46",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck_Station_Operation.png/480px-Fluid_Truck_Station_Operation.png?acad46",
+"w": 1687,
+"h": 951
+},
+{
+"title": "Ports",
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck_Station_Ports.png?1188c1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck_Station_Ports.png/480px-Fluid_Truck_Station_Ports.png?1188c1",
+"w": 1687,
+"h": 950
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Fluid_Truck_Station_UI.png?ae2946",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Fluid_Truck_Station_UI.png/480px-Fluid_Truck_Station_UI.png?ae2946",
+"w": 1064,
+"h": 743
+}
+],
+"bld:Freight Car": [
+{
+"title": "Flow",
+"full": "https://satisfactory.wiki.gg/images/Freight_Car_Flow.png?516108",
+"thumb": "https://satisfactory.wiki.gg/images/Freight_Car_Flow.png?516108",
+"w": 473,
+"h": 553
+}
+],
+"bld:Freight Platform": [
+{
+"title": "Buffer",
+"full": "https://satisfactory.wiki.gg/images/Freight_Platform_buffer.png?41ac8b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Platform_buffer.png/480px-Freight_Platform_buffer.png?41ac8b",
+"w": 1372,
+"h": 845
+},
+{
+"title": "Color coding",
+"full": "https://satisfactory.wiki.gg/images/Freight_Platform_color_coding.png?d95682",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Platform_color_coding.png/480px-Freight_Platform_color_coding.png?d95682",
+"w": 1545,
+"h": 780
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Freight_Platform_UI.png?74740d",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Freight_Platform_UI.png/480px-Freight_Platform_UI.png?74740d",
+"w": 575,
+"h": 560
+}
+],
+"bld:Hypertube": [
+{
+"title": "Branch",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Branch.png?94bb84",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Branch.png/480px-Hypertube_Branch.png?94bb84",
+"w": 512,
+"h": 512
+},
+{
+"title": "Entrance",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Entrance.png?9cfe41",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Entrance.png/480px-Hypertube_Entrance.png?9cfe41",
+"w": 512,
+"h": 512
+},
+{
+"title": "Floor Hole",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Floor_Hole.png?bad32a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Floor_Hole.png/480px-Hypertube_Floor_Hole.png?bad32a",
+"w": 512,
+"h": 512
+},
+{
+"title": "Junction",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Junction.png?71f93a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Junction.png/480px-Hypertube_Junction.png?71f93a",
+"w": 512,
+"h": 512
+},
+{
+"title": "Railgun",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Railgun.png?4b9b3b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Railgun.png/480px-Hypertube_Railgun.png?4b9b3b",
+"w": 1695,
+"h": 320
+},
+{
+"title": "Support",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Support.png?4e9ae3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Support.png/480px-Hypertube_Support.png?4e9ae3",
+"w": 512,
+"h": 512
+},
+{
+"title": "Wall Hole",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Wall_Hole.png?e96be4",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Wall_Hole.png/480px-Hypertube_Wall_Hole.png?e96be4",
+"w": 512,
+"h": 512
+},
+{
+"title": "Wall Support",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Wall_Support.png?ffc395",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Wall_Support.png/480px-Hypertube_Wall_Support.png?ffc395",
+"w": 512,
+"h": 512
+}
+],
+"bld:Pipeline Mk.1": [
+{
+"title": "(No Indicator)",
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Mk.1_%28No_Indicator%29.png?f0a8ae",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Mk.1_%28No_Indicator%29.png/480px-Pipeline_Mk.1_%28No_Indicator%29.png?f0a8ae",
+"w": 512,
+"h": 512
+}
+],
+"bld:Pipeline Mk.2": [
+{
+"title": "(No Indicator)",
+"full": "https://satisfactory.wiki.gg/images/Pipeline_Mk.2_%28No_Indicator%29.png?8f5318",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Pipeline_Mk.2_%28No_Indicator%29.png/480px-Pipeline_Mk.2_%28No_Indicator%29.png?8f5318",
+"w": 512,
+"h": 512
+}
+],
+"bld:Power Pole Mk.1": [
+{
+"title": "Height",
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.1_Height.jpg?40e428",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.1_Height.jpg/480px-Power_Pole_Mk.1_Height.jpg?40e428",
+"w": 1124,
+"h": 1055
+}
+],
+"bld:Power Pole Mk.2": [
+{
+"title": "Height",
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.2_Height.jpg?3df372",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.2_Height.jpg/480px-Power_Pole_Mk.2_Height.jpg?3df372",
+"w": 1013,
+"h": 1069
+}
+],
+"bld:Power Pole Mk.3": [
+{
+"title": "Height",
+"full": "https://satisfactory.wiki.gg/images/Power_Pole_Mk.3_Height.jpg?92bc9a",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Pole_Mk.3_Height.jpg/480px-Power_Pole_Mk.3_Height.jpg?92bc9a",
+"w": 918,
+"h": 1071
+}
+],
+"bld:Power Switch": [
+{
+"title": "Close-Up Shot",
+"full": "https://satisfactory.wiki.gg/images/Power_Switch_Close-Up_Shot.png?e6890b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Switch_Close-Up_Shot.png/480px-Power_Switch_Close-Up_Shot.png?e6890b",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Off",
+"full": "https://satisfactory.wiki.gg/images/Power_Switch_Off.png?d32109",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Switch_Off.png/480px-Power_Switch_Off.png?d32109",
+"w": 1085,
+"h": 780
+},
+{
+"title": "On",
+"full": "https://satisfactory.wiki.gg/images/Power_Switch_On.png?55ab36",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Switch_On.png/480px-Power_Switch_On.png?55ab36",
+"w": 1085,
+"h": 780
+},
+{
+"title": "With Poles",
+"full": "https://satisfactory.wiki.gg/images/Power_Switch_With_Poles.png?d9f28f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Power_Switch_With_Poles.png/480px-Power_Switch_With_Poles.png?d9f28f",
+"w": 1920,
+"h": 1080
+}
+],
+"bld:Programmable Splitter": [
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Programmable_Splitter_UI.png?36aa03",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Programmable_Splitter_UI.png/480px-Programmable_Splitter_UI.png?36aa03",
+"w": 1250,
+"h": 851
+}
+],
+"bld:Radar Tower": [
+{
+"title": "Full Coverage",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_Full_Coverage.jpg?43c0c9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_Full_Coverage.jpg/480px-Radar_Tower_Full_Coverage.jpg?43c0c9",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "Lookout Tower comparison",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_Lookout_Tower_comparison.png?a99df8",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_Lookout_Tower_comparison.png/480px-Radar_Tower_Lookout_Tower_comparison.png?a99df8",
+"w": 733,
+"h": 900
+},
+{
+"title": "Map Example 1",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_Map_Example_1.png?5ae428",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_Map_Example_1.png/480px-Radar_Tower_Map_Example_1.png?5ae428",
+"w": 1362,
+"h": 1162
+},
+{
+"title": "Map Example 2",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_Map_Example_2.png?109737",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_Map_Example_2.png/480px-Radar_Tower_Map_Example_2.png?109737",
+"w": 1428,
+"h": 961
+},
+{
+"title": "On rock spire",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_on_rock_spire.png?ad214c",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_on_rock_spire.png/480px-Radar_Tower_on_rock_spire.png?ad214c",
+"w": 840,
+"h": 864
+},
+{
+"title": "Placement Layout",
+"full": "https://satisfactory.wiki.gg/images/Radar_Tower_Placement_Layout.png?b88cda",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Radar_Tower_Placement_Layout.png/480px-Radar_Tower_Placement_Layout.png?b88cda",
+"w": 1440,
+"h": 1440
+}
+],
+"bld:Railway": [
+{
+"title": "Curve build order",
+"full": "https://satisfactory.wiki.gg/images/Railway_curve_build_order.png?b13760",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway_curve_build_order.png/480px-Railway_curve_build_order.png?b13760",
+"w": 775,
+"h": 855
+},
+{
+"title": "End loop",
+"full": "https://satisfactory.wiki.gg/images/Railway_end_loop.png?813b63",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway_end_loop.png/480px-Railway_end_loop.png?813b63",
+"w": 959,
+"h": 833
+},
+{
+"title": "Hairpin turn",
+"full": "https://satisfactory.wiki.gg/images/Railway_hairpin_turn.png?541509",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway_hairpin_turn.png/480px-Railway_hairpin_turn.png?541509",
+"w": 2560,
+"h": 1082
+},
+{
+"title": "On ramps",
+"full": "https://satisfactory.wiki.gg/images/Railway_on_ramps.png?34468b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway_on_ramps.png/480px-Railway_on_ramps.png?34468b",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Split construction",
+"full": "https://satisfactory.wiki.gg/images/Railway_split_construction.png?28fccb",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Railway_split_construction.png/480px-Railway_split_construction.png?28fccb",
+"w": 905,
+"h": 608
+}
+],
+"bld:Smart Splitter": [
+{
+"title": "Overflow Packaged Fuel",
+"full": "https://satisfactory.wiki.gg/images/Smart_Splitter_overflow_Packaged_Fuel.png?6f98c2",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smart_Splitter_overflow_Packaged_Fuel.png/480px-Smart_Splitter_overflow_Packaged_Fuel.png?6f98c2",
+"w": 1600,
+"h": 900
+},
+{
+"title": "Overflow Packaged Fuel UI",
+"full": "https://satisfactory.wiki.gg/images/Smart_Splitter_overflow_Packaged_Fuel_UI.png?2d4d9f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smart_Splitter_overflow_Packaged_Fuel_UI.png/480px-Smart_Splitter_overflow_Packaged_Fuel_UI.png?2d4d9f",
+"w": 1200,
+"h": 297
+},
+{
+"title": "Overflow Plastic and Rubber",
+"full": "https://satisfactory.wiki.gg/images/Smart_Splitter_overflow_Plastic_and_Rubber.png?d9a1df",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smart_Splitter_overflow_Plastic_and_Rubber.png/480px-Smart_Splitter_overflow_Plastic_and_Rubber.png?d9a1df",
+"w": 1600,
+"h": 900
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Smart_Splitter_UI.png?6022f9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Smart_Splitter_UI.png/480px-Smart_Splitter_UI.png?6022f9",
+"w": 1252,
+"h": 853
+}
+],
+"bld:Tractor": [
+{
+"title": "Vehicle Path",
+"full": "https://satisfactory.wiki.gg/images/Tractor_Vehicle_Path.png?c41065",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Tractor_Vehicle_Path.png/480px-Tractor_Vehicle_Path.png?c41065",
+"w": 512,
+"h": 512
+}
+],
+"bld:Train Station": [
+{
+"title": "UI 0",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_UI_0.png?b1f5e9",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_UI_0.png/480px-Train_Station_UI_0.png?b1f5e9",
+"w": 800,
+"h": 500
+},
+{
+"title": "UI 1",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_UI_1.png?c8f4f1",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_UI_1.png/480px-Train_Station_UI_1.png?c8f4f1",
+"w": 800,
+"h": 500
+},
+{
+"title": "UI 2",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_UI_2.png?5b2182",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_UI_2.png/480px-Train_Station_UI_2.png?5b2182",
+"w": 800,
+"h": 500
+},
+{
+"title": "UI 3",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_UI_3.png?6ac757",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_UI_3.png/480px-Train_Station_UI_3.png?6ac757",
+"w": 800,
+"h": 500
+},
+{
+"title": "UI 4",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_UI_4.png?54fc49",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_UI_4.png/480px-Train_Station_UI_4.png?54fc49",
+"w": 800,
+"h": 500
+},
+{
+"title": "With 600m3 Buffers",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_with_600m3_Buffers.jpg?f2e29f",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_with_600m3_Buffers.jpg/480px-Train_Station_with_600m3_Buffers.jpg?f2e29f",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "With 600m3 Industrial Buffers",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_with_600m3_Industrial_Buffers.jpg?8e3def",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_with_600m3_Industrial_Buffers.jpg/480px-Train_Station_with_600m3_Industrial_Buffers.jpg?8e3def",
+"w": 1920,
+"h": 1080
+},
+{
+"title": "With wrapped Storage Containers",
+"full": "https://satisfactory.wiki.gg/images/Train_Station_with_wrapped_Storage_Containers.jpg?849111",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Train_Station_with_wrapped_Storage_Containers.jpg/480px-Train_Station_with_wrapped_Storage_Containers.jpg?849111",
+"w": 1920,
+"h": 1080
+}
+],
+"bld:Truck": [
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Truck_UI.png?506565",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_UI.png/480px-Truck_UI.png?506565",
+"w": 979,
+"h": 685
+},
+{
+"title": "UI - Vehicle Path Map",
+"full": "https://satisfactory.wiki.gg/images/Truck_UI_-_Vehicle_Path_Map.png?9eb29b",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_UI_-_Vehicle_Path_Map.png/480px-Truck_UI_-_Vehicle_Path_Map.png?9eb29b",
+"w": 1302,
+"h": 685
+}
+],
+"bld:Truck Station": [
+{
+"title": "Ports U5",
+"full": "https://satisfactory.wiki.gg/images/Truck_Station_Ports_U5.png?949811",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Station_Ports_U5.png/480px-Truck_Station_Ports_U5.png?949811",
+"w": 1277,
+"h": 720
+},
+{
+"title": "U5",
+"full": "https://satisfactory.wiki.gg/images/Truck_Station_U5.png?bcd406",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Station_U5.png/480px-Truck_Station_U5.png?bcd406",
+"w": 1277,
+"h": 720
+},
+{
+"title": "UI",
+"full": "https://satisfactory.wiki.gg/images/Truck_Station_UI.png?eb7218",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Truck_Station_UI.png/480px-Truck_Station_UI.png?eb7218",
+"w": 1066,
+"h": 744
+}
+]
 }
 }

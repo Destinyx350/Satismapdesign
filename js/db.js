@@ -3,7 +3,7 @@
 import { machineRates, machinePower, recipesFor, recipesUsing, SLOOP_SLOTS, BELTS, PIPES } from "./planner.js";
 import { fmt } from "./map.js";
 import { PURITY } from "./logistics.js";
-import { icon } from "./icons.js";
+import { icon, galleryHtml } from "./icons.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -22,7 +22,7 @@ function itemLink(data, id, size = 24) {
 /** A recipe card with rates at 100%, 250%, and 250% + full somersloops. */
 export function recipeCard(data, id, rec) {
   const m = data.machines[rec.machine];
-  const slots = SLOOP_SLOTS[rec.machine] || 0;
+  const slots = m?.slots ?? SLOOP_SLOTS[rec.machine] ?? 0;
   const sl = slots ? 1 : 0; // machines without slots cannot be amplified
   const r100 = machineRates(rec, 1);
   const r250 = machineRates(rec, 2.5);
@@ -51,6 +51,7 @@ export function recipeCard(data, id, rec) {
       <span class="tag">${esc(m.name)}</span><span class="tag">${rec.time} s cycle</span>
       <span class="tag">${slots} Somersloop slot${slots === 1 ? "" : "s"}</span>
     </header>
+    ${rec.unlock ? `<p class="unlock">Unlocked by <b>${esc(rec.unlock)}</b></p>` : ""}
     <table><thead><tr><th></th><th class="num">100%</th><th class="num">250%</th><th class="num">Maxed out*</th><th></th></tr></thead>
     <tbody>${rows.join("")}</tbody></table>
     ${toFill <= 60 ? `<p class="fine">${toFill} machine${toFill === 1 ? "" : "s"} at 100% fill a ${liquid ? "pipe" : "belt"} ${top.name} (${top.rate} ${unit(data, main.item)}); maxed out, ${toFillMax} do.</p>` : ""}
@@ -98,6 +99,7 @@ export function renderItem(data, el, id) {
       </div>
     </div>
     ${makers.length ? `<p><button class="btn accent" data-plan-item="${id}">Plan a factory for ${esc(it.name)}</button></p>` : ""}
+    ${galleryHtml(id)}
     ${extract}
     <h2>How to make it${makers.length ? ` (${makers.length} recipe${makers.length > 1 ? "s" : ""})` : ""}</h2>
     ${makers.length ? makers.map((r) => recipeCard(data, r.id, r)).join("") : `<p class="empty">${isRes ? "A raw resource: mine or extract it." : "Not made in a production machine. Find it in the world, or it comes from equipment or generators."}</p>`}
@@ -132,8 +134,11 @@ export function renderMachine(data, el, id) {
     el.innerHTML = head(data, id, `
         <span>Power <b>${m.power ? fmt(m.power) + " MW" : "varies by recipe"}</b></span>
         <span>Footprint <b>${m.footprint[0]} × ${m.footprint[1]} m</b></span>
-        <span>Somersloop slots <b>${SLOOP_SLOTS[id] || 0}</b></span>
-        <span>Power at clock <b>base × clock<sup>1.32</sup></b></span>`) + `
+        <span>Somersloop slots <b>${m.slots ?? SLOOP_SLOTS[id] ?? 0}</b></span>
+        <span>Power at clock <b>base × clock<sup>1.32</sup></b></span>
+        ${m.unlock ? `<span>Unlocked by <b>${esc(m.unlock)}</b></span>` : ""}`) + `
+      ${m.desc ? `<p class="lede">${esc(m.desc)}</p>` : ""}
+      ${galleryHtml(id)}
       <h2>Every recipe (${recs.length})</h2>
       ${recs.map(([rid, r]) => recipeCard(data, rid, r)).join("")}
       <p class="fine">* Maxed out = 250% clock with every Somersloop slot filled: double output, four times the power at that clock.</p>`;
@@ -143,7 +148,7 @@ export function renderMachine(data, el, id) {
     const e = data.extractors[id];
     const liquid = e.resources.some((r) => data.items[r]?.liquid);
     const cap = liquid ? 600 : 1200;
-    el.innerHTML = head(data, id, `<span>Normal node <b>${fmt(e.rate)}${liquid ? " m³" : ""}/min</b></span><span>Power <b>${fmt(e.power)} MW</b></span>`) + `
+    el.innerHTML = head(data, id, `<span>Normal node <b>${fmt(e.rate)}${liquid ? " m³" : ""}/min</b></span><span>Power <b>${fmt(e.power)} MW</b></span>`) + galleryHtml(id) + `
       <h2>Output by purity and clock</h2>
       <table><thead><tr><th>Purity</th><th class="num">100%</th><th class="num">150%</th><th class="num">200%</th><th class="num">250%</th></tr></thead><tbody>
       ${Object.entries(PURITY).map(([p, f]) => `<tr><td>${p[0].toUpperCase() + p.slice(1)}</td>${[1, 1.5, 2, 2.5].map((c) => {
@@ -157,7 +162,7 @@ export function renderMachine(data, el, id) {
   }
   if (data.generators[id]) {
     const g = data.generators[id];
-    el.innerHTML = head(data, id, `<span>Output <b>${fmt(g.mw)} MW</b></span>${g.waterPerMw ? `<span>Water <b>${fmt((g.mw * g.waterPerMw) / 1000 * 60)} m³/min</b></span>` : ""}`) + `
+    el.innerHTML = head(data, id, `<span>Output <b>${fmt(g.mw)} MW</b></span>${g.waterPerMw ? `<span>Water <b>${fmt((g.mw * g.waterPerMw) / 1000 * 60)} m³/min</b></span>` : ""}`) + galleryHtml(id) + `
       <h2>Fuels</h2>
       <table><thead><tr><th>Fuel</th><th class="num">Burn rate at 100%</th></tr></thead><tbody>
       ${g.fuel.filter((f) => data.items[f]).map((f) => {

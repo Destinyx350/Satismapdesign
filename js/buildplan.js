@@ -3,14 +3,14 @@
 import { beltFor, BELTS, PIPES } from "./planner.js";
 import { TRANSPORT, PURITY, dist } from "./logistics.js";
 
-// Satisfactory 1.0 logistics numbers.
+// Satisfactory 1.2 logistics numbers.
 export const LOGI = {
   beltSegment: 56,          // longest single belt or pipe segment (m)
   liftHeight: 48,           // tallest conveyor lift (m)
   terrain: 1.15,            // belt, pipe and road length vs straight distance
   railTerrain: 1.2,         // rail length vs straight distance
   freightCar: 32,           // slots
-  fluidCar: 1600,           // m3
+  fluidCar: 2400,           // m3 (game 1.2; was 1,600 in 1.0)
   freightPlatformSlots: 48,
   fluidPlatform: 2400,      // m3
   truckSlots: 48,

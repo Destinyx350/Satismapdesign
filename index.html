@@ -38,8 +38,8 @@
             <label><input type="radio" name="planmode" value="world"><span>World mining</span></label>
           </div>
           <div id="world-inputs" hidden>
-            <h2>Mine the whole map</h2>
-            <p class="hint-text" style="margin-top:0">Extract every ore, oil and nitrogen node on the map at full speed and bring it all to one hub, by train and/or drone. You get the rail network, every station and train, the drones, and station blueprints.</p>
+            <h2>Mine the map</h2>
+            <p class="hint-text" style="margin-top:0">Extract the ore, oil and nitrogen nodes you choose (all of them, if you like) at full speed and bring everything to one hub, by train and/or drone. You get the rail network, every station and train, the drones, and station blueprints.</p>
             <details class="group" open>
               <summary>Methods</summary>
               <div class="checks">
@@ -47,6 +47,30 @@
                 <label class="check"><input type="checkbox" id="w-drone" checked> Drones</label>
               </div>
               <p class="hint-text">With both, each outpost gets the better one: drones for light loads, trains for heavy loads and every fluid.</p>
+            </details>
+            <details class="group" open>
+              <summary>Nodes to mine</summary>
+              <div class="seg seg2" role="radiogroup" aria-label="How to choose nodes">
+                <label><input type="radio" name="wsel" value="filter" checked><span>All that match</span></label>
+                <label><input type="radio" name="wsel" value="pick"><span>Only nodes I pick</span></label>
+              </div>
+              <div id="w-filter">
+                <div class="wres" id="w-res" role="group" aria-label="Resources to mine"></div>
+                <div class="row mini" style="margin-top:6px">
+                  <button type="button" class="btn small ghost" data-wres="all">All</button>
+                  <button type="button" class="btn small ghost" data-wres="none">None</button>
+                  <button type="button" class="btn small ghost" data-wres="ores">Ores only</button>
+                  <button type="button" class="btn small ghost" data-wres="fluids">Oil and gas only</button>
+                </div>
+                <div class="checks purity-checks" role="group" aria-label="Node purity">
+                  <label class="check"><input type="checkbox" data-wpur="impure" checked> <i class="pur impure"></i>Impure</label>
+                  <label class="check"><input type="checkbox" data-wpur="normal" checked> <i class="pur normal"></i>Normal</label>
+                  <label class="check"><input type="checkbox" data-wpur="pure" checked> <i class="pur pure"></i>Pure</label>
+                </div>
+              </div>
+              <p class="wsel-sum" id="w-sel-sum" role="status"></p>
+              <p class="hint-text">On the map: click a node for details and <b>Mine</b> or <b>Skip</b>; Shift-click switches it at once (in <i>Only nodes I pick</i>, a plain click does). <b>Box select</b> takes a whole area; hold Alt or Shift while dragging to skip it.</p>
+              <p><button type="button" class="btn small ghost" id="w-sel-reset">Reset node choices</button></p>
             </details>
             <details class="group" open>
               <summary>Hub</summary>
@@ -125,8 +149,10 @@
       <div class="mapwrap" aria-label="Map">
         <div class="maptools" role="toolbar" aria-label="Map tools">
           <div class="toolgroup">
-            <button class="tool" data-tool="select" aria-pressed="true" title="Select nodes and pan">Select</button>
+            <button class="tool" data-tool="select" aria-pressed="true" title="Click anything on the map for details; drag to pan">Select</button>
             <button class="tool" data-tool="site" aria-pressed="false" title="Click the map to place the factory yourself">Place factory</button>
+            <button class="tool" data-tool="box" aria-pressed="false" title="Drag over an area to choose nodes (Alt or Shift: remove)">Box select</button>
+            <button class="tool" data-tool="measure" aria-pressed="false" title="Measure distances and rail length">Measure</button>
             <button class="tool" data-tool="node" aria-pressed="false" title="Click the map to add a custom node">Add node</button>
           </div>
           <div class="toolgroup node-opts" id="node-opts" hidden>
@@ -135,6 +161,14 @@
             <label class="sr" for="node-purity">Purity</label>
             <select id="node-purity"><option value="impure">Impure</option><option value="normal" selected>Normal</option><option value="pure">Pure</option></select>
           </div>
+          <div class="toolgroup" id="measure-opts" hidden>
+            <button class="tool" id="measure-clear">Clear</button>
+          </div>
+          <div class="toolgroup mapsearch">
+            <label class="sr" for="map-search">Search the map</label>
+            <input id="map-search" type="search" placeholder="Search: iron, outpost B, station, 1200, -300" autocomplete="off" role="combobox" aria-controls="map-results" aria-expanded="false">
+            <ul id="map-results" class="map-results" role="listbox" hidden></ul>
+          </div>
           <div class="toolgroup right">
             <button class="tool" id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
             <button class="tool icon" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -142,13 +176,30 @@
             <button class="tool" id="zoom-fit" title="Show the whole map">Fit</button>
           </div>
         </div>
+        <p class="tool-hint" id="tool-hint" hidden></p>
         <div class="layers" id="layers" hidden>
+          <p class="layers-h" style="margin-top:0">Map style</p>
+          <div class="seg seg3" role="radiogroup" aria-label="Map style">
+            <label><input type="radio" name="maplayer" value="map" checked><span>In-game map</span></label>
+            <label><input type="radio" name="maplayer" value="biome"><span>Biomes</span></label>
+            <label><input type="radio" name="maplayer" value="sketch"><span>Plain</span></label>
+          </div>
+          <p class="layers-h">Show</p>
+          <div class="checks two">
+            <label class="check"><input type="checkbox" id="opt-icons" checked> Node pictures</label>
+            <label class="check"><input type="checkbox" id="opt-labels" checked> Labels</label>
+            <label class="check"><input type="checkbox" id="opt-grid" checked> 1 km grid</label>
+            <label class="check"><input type="checkbox" id="opt-animate" checked> Moving flow</label>
+          </div>
           <label class="check"><input type="checkbox" id="only-used"> Only nodes the plan uses</label>
           <p class="layers-h">Resources</p>
           <div class="chips" id="res-chips"></div>
+          <p class="fine" style="margin-bottom:0">Map pictures: Satisfactory Wiki. Purity: <span class="pur impure"></span> impure <span class="pur normal"></span> normal <span class="pur pure"></span> pure (one to three dots under a node when zoomed in).</p>
         </div>
-        <canvas id="map" tabindex="0" aria-label="Map of the world with resource nodes. Hover a node for details; click it to select."></canvas>
+        <canvas id="map" tabindex="0" aria-label="Map of the world with resource nodes. Hover anything for a summary; click it for details and actions."></canvas>
         <div class="tooltip" id="tooltip" role="status" hidden></div>
+        <div class="popup" id="popup" role="dialog" aria-label="Details" hidden></div>
+        <div class="map-flash" id="map-flash" role="status" hidden></div>
         <div class="design-card" id="design-card" aria-live="polite" hidden></div>
         <div class="hint" id="first-hint">
           <strong>All 459 resource nodes and the oil and nitrogen wells are on the map.</strong>

@@ -10,8 +10,8 @@ export const PURITY = { impure: 0.5, normal: 1, pure: 2 };
 export const TRANSPORT = {
   belt: { effortPerMetre: 1.2 },
   pipe: { effortPerMetre: 1.2 },
-  truck: { speed: 14, dwell: 30, slots: 48, fixed: 500, perUnit: 60, perMetre: 0.15, minDistance: 300 },
-  train: { speed: 25, dwell: 30, carSlots: 32, fluidCar: 1600, carsPerTrain: 8, fixed: 600, perMetre: 0.3, perCar: 150, perTrain: 250, minDistance: 600 },
+  truck: { speed: 14, dwell: 30, slots: 48, fluidTank: 3200, fixed: 500, perUnit: 60, perMetre: 0.15, minDistance: 300 },
+  train: { speed: 25, dwell: 30, carSlots: 32, fluidCar: 2400, carsPerTrain: 8, fixed: 600, perMetre: 0.3, perCar: 150, perTrain: 250, minDistance: 600 },
   drone: { speed: 70, dwell: 30, stacks: 9, fixed: 150, perUnit: 500, minDistance: 300 },
 };
 
@@ -162,9 +162,10 @@ export function transportOptions(data, distance, items, tech = { truck: true, tr
   const opts = [];
   const vehiclesOnly = !!tech.vehiclesOnly;
   const minD = (d) => (vehiclesOnly ? 0 : d);
-  // Vehicles only and no trains: fluids travel packaged (1 package per m3, 100 per stack).
+  // Vehicles only with neither trains nor (Fluid) Trucks: fluids travel packaged by drone
+  // (1 package per m3, 100 per stack).
   let packaged = null;
-  if (vehiclesOnly && fluids.length && !tech.train) {
+  if (vehiclesOnly && fluids.length && !tech.train && !tech.truck) {
     packaged = fluids.map((f) => ({ ...f, liquid: false, stack: 100, packaged: true }));
     solids = [...solids, ...packaged];
     fluids = [];
@@ -209,14 +210,17 @@ export function transportOptions(data, distance, items, tech = { truck: true, tr
       detail: `${trains} train(s), ${freight} freight car(s)${fluidCars ? `, ${fluidCars} fluid car(s)` : ""}, round trip ${Math.round(trip)} s`,
     });
   }
-  if (tech.truck && !fluids.length && distance >= minD(T.truck.minDistance)) {
+  if (tech.truck && distance >= minD(T.truck.minDistance)) {
+    // Solids ride Trucks (48 slots); fluids ride Fluid Trucks (3,200 m3, game 1.2).
     const { trip, slots } = slotDemand(T.truck.speed, T.truck.dwell);
-    const trucks = Math.max(1, Math.ceil(slots / T.truck.slots));
+    const trucks = solids.length ? Math.max(1, Math.ceil(slots / T.truck.slots)) : 0;
+    const fluidTrucks = fluids.reduce((n, i) => n + Math.max(1, Math.ceil(((i.rate * trip) / 60) * 1.1 / T.truck.fluidTank)), 0);
+    const all = trucks + fluidTrucks;
     opts.push({
       mode: "truck",
-      effort: T.truck.fixed + trucks * T.truck.perUnit * (trucks > 2 ? 4 : 1) + distance * T.truck.perMetre,
-      units: trucks,
-      detail: `${trucks} truck(s), round trip ${Math.round(trip)} s${packNote}`,
+      effort: T.truck.fixed * (trucks && fluidTrucks ? 2 : 1) + all * T.truck.perUnit * (all > 2 ? 4 : 1) + distance * T.truck.perMetre,
+      units: all,
+      detail: `${trucks ? `${trucks} truck(s)` : ""}${trucks && fluidTrucks ? ", " : ""}${fluidTrucks ? `${fluidTrucks} fluid truck(s)` : ""}, round trip ${Math.round(trip)} s${packNote}`,
     });
   }
   if (tech.drone && !fluids.length && distance >= minD(T.drone.minDistance)) {
@@ -243,6 +247,7 @@ function chooseVehicle(solids, fluids, opts, packaged) {
   const total = solids.reduce((s, i) => s + i.rate, 0);
   const pk = packaged ? " Fluids travel packaged." : "";
   if (fluids.length && by("train")) return { option: by("train"), reason: "Vehicles only: fluids ride in freight cars at Fluid Freight Platforms." };
+  if (fluids.length && by("truck")) return { option: by("truck"), reason: "Vehicles only, no trains: fluids ride in Fluid Trucks (3,200 m³ each)." };
   if (stacksPerMin <= 2 && by("drone")) return { option: by("drone"), reason: `Vehicles only, light load: a drone needs no track or road.${pk}` };
   if (total >= 400 && by("train")) return { option: by("train"), reason: "Vehicles only, heavy load: trains carry the most per trip." };
   if (by("truck") && total <= 600) return { option: by("truck"), reason: `Vehicles only, medium load: one truck route.${pk}` };

@@ -22,7 +22,7 @@ test("simplex reports infeasible", () => {
   assert.equal(r.status, "infeasible");
 });
 
-test("data covers the full 1.0 item and recipe set", () => {
+test("data covers the full 1.2 item and recipe set", () => {
   assert.ok(Object.keys(data.items).length >= 170);
   assert.ok(Object.keys(data.recipes).length >= 270);
   assert.ok(data.items.Desc_FicsiteIngot_C);

@@ -30,6 +30,26 @@ function spanningTree(points) {
   return parent;
 }
 
+export const PURITIES = ["impure", "normal", "pure"];
+
+/**
+ * Which nodes to mine.
+ * sel.mode "filter": every node of the chosen resources and purities, minus sel.off.
+ * sel.mode "pick": only the nodes in sel.on.
+ * sel.resources: list of resource ids, or null for all; sel.purities: list, or null for all.
+ */
+export function selectWorldNodes(nodes, sel = {}) {
+  const mined = nodes.filter((n) => n.resource !== "Desc_Water_C");
+  if (sel.mode === "pick") {
+    const on = new Set(sel.on || []);
+    return mined.filter((n) => on.has(n.id));
+  }
+  const res = sel.resources ? new Set(sel.resources) : null;
+  const pur = sel.purities ? new Set(sel.purities) : null;
+  const off = new Set(sel.off || []);
+  return mined.filter((n) => (!res || res.has(n.resource)) && (!pur || pur.has(n.purity)) && !off.has(n.id));
+}
+
 /**
  * @param nodes every node on the map
  * @param opts.hub {x,y} or null for the best centre
@@ -48,6 +68,8 @@ export function planWorldMining(data, nodes, opts = {}) {
     const { extractor, base, cap } = nodeCapacity(data, node, minerTier, maxClock, liquid);
     return { node, resource: node.resource, extractor, rate: cap, clock: Math.min(maxClock, cap / base) };
   });
+
+  if (!extraction.length) throw new Error("No nodes selected: choose at least one resource or node to mine.");
 
   // 2. The hub: the weighted centre of all output (shortest total haul), or a chosen point.
   const hub = opts.hub || (() => {
