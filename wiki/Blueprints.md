@@ -68,3 +68,15 @@ Every train route gets two **station blueprints**, one for each end. They're in 
 You add the station name (the game stores it outside the building), power to the station, the track at both ends, and pipes on Fluid Freight Platforms. Drone ports and truck stations are placed by hand because each is tied to a separate in-game record.
 
 Port positions for platforms, containers, pipes and junctions were measured the same way as for machines: from real saves.
+
+## Train stations
+
+Every train route gets two **station blueprints**, one for each end. They're in the Blueprints tab of a factory plan, and in the World tab for world mining. Each holds:
+
+- the Train Station and one platform per freight car, in train order, each with its own linked 16 m track piece
+- each platform set to **Load** (outpost) or **Unload** (factory or hub)
+- an **Industrial Storage Container** belted to each freight platform's lower port: the input side when loading, the output side when unloading
+
+You add the station name (the game stores it outside the building), power to the station, the track at both ends, and pipes on Fluid Freight Platforms. Drone ports and truck stations are placed by hand because each is tied to a separate in-game record.
+
+Port positions for platforms, containers, pipes and junctions were measured the same way as for machines: from real saves.

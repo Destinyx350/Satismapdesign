@@ -14,6 +14,23 @@ The **Logistics** tab turns the plan into something you can build: what to place
 
 **Copy names** copies every name; **Copy guide** and **Download** give the whole guide as text.
 
+## Route details
+
+Each route card in **Routes** shows, besides its names, steps and parts:
+
+- **From node to factory**: the chain of buildings as pictures, for example *5× Miner Mk.3 → belts to platforms → load station → 2 locomotives, 2 cars → unload station → buffers → factory*.
+- **Timetable and loads** (trains, trucks, drones): round trip, number of vehicles, deliveries an hour, and per item what each trip carries, what carries it, and how full it is. Belt and pipe routes show how full each line is.
+- **Buffer**: how long the containers or fluid buffers at the factory keep the machines running if deliveries stop.
+- **Power**: miners, stations and pumps, and the peak draw of moving locomotives.
+- **What these parts cost to craft**: the parts for the route's buildings, from each building's build recipe.
+- In-game screenshots of the station type, and **Show on the map**.
+
+**Materials** adds the parts to craft for the whole bill. Belts and pipes are counted at about 0.5 parts a metre and railway at one Steel Pipe and one Steel Beam per 12 m (the wiki's figures), so these are estimates.
+
+## Fluid trucks (game 1.2)
+
+Trucks now carry fluids too: a **Fluid Truck** holds 3,200 m³ and loads and unloads at **Fluid Truck Stations**. A truck route with fluids gets a Fluid Truck Station pair per fluid, the Fluid Trucks it needs (one round trip of flow plus 10%), and an Industrial Fluid Buffer at the factory.
+
 ## Names
 
 Set the **factory name** at the top of the tab (default `HQ`). Every name updates.
@@ -41,7 +58,7 @@ Factory-end names all start with the factory name, so they sort together in trai
 
 **Trains**
 - A Train Station at each end and one platform per freight car, in the same order at both ends. Each platform carries a single item: a Freight Platform for solids, a Fluid Freight Platform for fluids. Loading platforms are set to Load, unloading ones to Unload.
-- Freight cars are sized for one round trip plus 10%: a car holds 32 stacks, or 1,600 m³ when it stops at a Fluid Freight Platform.
+- Freight cars are sized for one round trip plus 10%: a car holds 32 stacks, or 2,400 m³ when it stops at a Fluid Freight Platform.
 - One track, with a locomotive at each end facing opposite ways, so no turnaround loops are needed.
 - Each unloading platform empties into an Industrial Storage Container (or Industrial Fluid Buffer).
 - The timetable is load station, then unload station.

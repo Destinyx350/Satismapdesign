@@ -8,7 +8,7 @@ import { buildStation } from "./blueprint.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
 import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } from "./icons.js";
-import { buildGuide, guideText, LOGI } from "./buildplan.js";
+import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 
 const $ = (s) => document.querySelector(s);
@@ -505,6 +505,7 @@ function renderWorld() {
       <tr><td>Drones</td><td class="num">${c.drones}</td></tr>
       <tr><td>Miners and extractors</td><td class="num">${c.nodes}</td></tr>
     </tbody></table>
+    ${worldCostHtml(w)}
     <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route, laid as double track so trains pass both ways). Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns.</p>
     <h3>Station blueprints</h3>
     ${T ? (variants.length ? `<p class="hint-text" style="margin-top:0">${variants.length} different station layouts cover all ${c.trainStations} stations. Each has the Train Station, its platforms (set to Load or Unload) with their track, and an Industrial Storage Container belted to every freight platform.</p>
@@ -522,6 +523,37 @@ function renderWorld() {
   $("#w-bp-all")?.addEventListener("click", (e) => downloadStations(e.target));
   if (!$("#sub-world").hidden) drawWorldCanvases();
 }
+/** Buildings and parts to craft for a world mining plan. */
+function worldBill(w) {
+  const c = w.counts;
+  const bill = [];
+  const add = (name, qty, unit = "") => { if (qty) bill.push({ name, qty, unit }); };
+  const ex = {};
+  for (const e of w.extraction) { const n = data.extractors[e.extractor].name; ex[n] = (ex[n] || 0) + 1; }
+  for (const [n, q] of Object.entries(ex)) add(n, q);
+  add("Power Shard", w.extraction.reduce((a, e) => a + Math.max(0, Math.ceil((e.clock - 1) / 0.5 - 1e-9)), 0));
+  add("Train Station", c.trainStations);
+  add("Freight Platform", c.platforms - c.fluidPlatforms);
+  add("Fluid Freight Platform", c.fluidPlatforms);
+  add("Industrial Storage Container", c.platforms - c.fluidPlatforms);
+  add("Industrial Fluid Buffer", c.fluidPlatforms);
+  add("Electric Locomotive", c.locomotives);
+  add("Freight Car", c.freightCars + c.fluidCars);
+  add("Railway", Math.round(w.network.doubleTrack), "m");
+  add("Path Signal", w.network.edges.length * 4);
+  add("Block Signal", Math.round(w.network.doubleTrack / 400));
+  add("Drone Port", c.dronePorts);
+  add("Drone", c.drones);
+  return bill;
+}
+function worldCostHtml(w) {
+  const bill = worldBill(w);
+  return `<details class="costfold"><summary>Everything to build, and the parts to craft</summary>
+    <table class="bill"><tbody>${billRows(bill)}</tbody></table>
+    <p class="fine">Signals: a path signal pair at both ends of every rail junction and a block signal about every 400 m of track (estimate).</p>
+    ${costHtml(bill)}</details>`;
+}
+
 function shortName2(r) { return itemName(data, r).replace(/ (Ore|Gas)$/, "").replace(/^Raw /, ""); }
 function drawWorldCanvases() {
   const v = worldVariants();
@@ -837,6 +869,44 @@ function billRows(list) {
   return list.map((b) => `<tr><td><span class="ioi">${icon(buildingId(b.name), 26)} ${esc(b.name)}</span>${b.note ? `<br><small class="fine">${esc(b.note)}</small>` : ""}</td><td class="num"><b>${Math.round(b.qty).toLocaleString("en-US")}</b>${b.unit ? ` ${b.unit}` : ""}</td></tr>`).join("");
 }
 
+/** The buildings of one route, from the nodes to the factory, as pictures. */
+function chainHtml(r) {
+  if (!r.chain) return "";
+  return `<ol class="chain">${r.chain.map((c, i) => `<li>${i ? '<span class="arrow" aria-hidden="true">→</span>' : ""}<span class="cnode">${icon(buildingId(c.name), 40)}<b>${esc(c.label)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ""}</span></li>`).join("")}</ol>`;
+}
+
+/** Trip time, what each trip carries, how full it is, and how long the buffer lasts. */
+function timetableHtml(r) {
+  const t = r.timetable;
+  if (!t) return "";
+  const pct = (f) => `<span class="fillbar ${f > 0.95 ? "hot" : f < 0.35 ? "low" : ""}"><i style="width:${Math.min(100, f * 100)}%"></i></span><span class="num">${Math.round(f * 100)}%</span>`;
+  const vehicle = !r.onSite && ["train", "truck", "drone"].includes(r.mode);
+  return `<div class="tt">
+    ${vehicle ? `<div class="kpis kpis4 small">
+      <div class="kpi"><b>${Math.round(t.trip)} s</b><small>round trip</small></div>
+      <div class="kpi"><b>${t.vehicles}</b><small>${r.mode === "train" ? "trains" : r.mode === "truck" ? "trucks" : "drones"}</small></div>
+      <div class="kpi"><b>${Math.round(t.tripsPerHour)}</b><small>deliveries an hour</small></div>
+      <div class="kpi"><b>${t.fill != null ? Math.round(t.fill * 100) + "%" : "–"}</b><small>fullest load</small></div>
+    </div>` : ""}
+    <table class="ttable"><thead><tr><th>Item</th><th class="num">${vehicle ? "Each trip" : "Flow"}</th><th>Carried by</th><th>Full</th><th class="num" title="How long the buffer at the factory keeps the machines running if deliveries stop">Buffer</th></tr></thead><tbody>
+    ${t.rows.map((x) => `<tr><td><span class="ioi">${icon(x.item, 22)} ${esc(shortName2(x.item))}</span></td>
+      <td class="num">${vehicle ? fmt(x.perTrip) + (x.fluid ? " m³" : "") : fmt(x.rate) + (x.fluid ? " m³" : "") + "/min"}</td>
+      <td><small>${esc(x.holder || "")}</small></td><td class="fillcell">${x.fill != null ? pct(x.fill) : ""}</td>
+      <td class="num">${x.bufferMin >= 600 ? "10+ h" : x.bufferMin >= 60 ? (x.bufferMin / 60).toFixed(1) + " h" : Math.round(x.bufferMin) + " min"}</td></tr>`).join("")}
+    </tbody></table>
+    ${r.power ? `<p class="powerline">${icon("bld:Power Pole Mk.2", 20)} Power: <b>${fmt(r.power.total)} MW</b> (${fmt(r.power.miners)} MW miners${r.power.stations ? `, ${fmt(r.power.stations)} MW stations and pumps` : ""})${r.power.locomotivePeak ? `; locomotives draw up to ${fmt(r.power.locomotivePeak)} MW while moving` : ""}.</p>` : ""}
+  </div>`;
+}
+
+/** Parts to craft for a bill of buildings. */
+function costHtml(bill, title = "Parts to craft") {
+  const c = billCost(data, bill);
+  const list = Object.entries(c.items).sort(([, a], [, b]) => b - a);
+  if (!list.length) return "";
+  return `<h3>${esc(title)}</h3><div class="costgrid">${list.map(([i, q]) => `<button class="costcell" data-item="${i}" title="${esc(itemName(data, i))}">${icon(i, 34)}<b>${Math.round(q).toLocaleString("en-US")}</b><small>${esc(itemName(data, i))}</small></button>`).join("")}</div>
+    <p class="fine">From each building's build recipe in game data ${esc(data.version)}. Belts and pipes are counted at about 0.5 parts a metre and railway at one Steel Pipe and one Steel Beam per 12 m, so lengths are estimates.${c.missing.length ? ` Not counted: ${c.missing.map(esc).join(", ")}.` : ""}</p>`;
+}
+
 function renderLogiBody() {
   const body = $("#logi-body");
   const g = guide;
@@ -851,6 +921,8 @@ function renderLogiBody() {
         <div class="kpi"><b>${q("Pipeline Pump")}</b><small>pipeline pumps</small></div>
         <div class="kpi"><b>${(q("Conveyor Belt") / 1000).toFixed(1)} km</b><small>of belts</small></div>
         <div class="kpi"><b>${(q("Pipeline Mk") / 1000).toFixed(1)} km</b><small>of pipes</small></div>
+        <div class="kpi"><b>${q("Electric Locomotive") + q("Truck") + q("Fluid Truck") + q("Drone")}</b><small>vehicles</small></div>
+        <div class="kpi"><b>${fmt(g.routes.reduce((a, r) => a + (r.power?.stations || 0), 0))} MW</b><small>stations and pumps</small></div>
       </div>
       <h3>Routes</h3>
       ${g.routes.map((r) => `<button class="route-row" data-open-route="${r.id}">
@@ -874,11 +946,18 @@ function renderLogiBody() {
         <summary>${modeDot(r.onSite ? "belt" : r.mode)}<b>Outpost ${r.id}</b> ${esc(r.label.replace(/\+/g, ", "))}<span class="spacer"></span><small>${r.onSite ? "next to the factory" : `${modeName(r.mode)}, ${(r.distance / 1000).toFixed(2)} km, ${r.rise >= 0 ? "+" : ""}${r.rise} m`}</small></summary>
         ${lr && !lr.chosen ? `<p class="why">${esc(lr.best.reason || "")}</p>` : lr ? '<p class="why">Your choice.</p>' : ""}
         <div class="items">${Object.entries(r.items).map(([i, v]) => `<span class="ioi">${icon(i, 24)} ${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}</span>`).join("")}</div>
+        <h5>From node to factory</h5>
+        ${chainHtml(r)}
+        <h5>${!r.onSite && ["train", "truck", "drone"].includes(r.mode) ? "Timetable and loads" : "Throughput"}</h5>
+        ${timetableHtml(r)}
+        ${!r.onSite ? `<p class="mapjump"><button class="link" data-map-route="${r.id}">Show on the map</button></p>` : ""}
         ${r.names.length ? `<h5>Names</h5><div class="names">${r.names.map((n) => `<button class="name-chip" data-copy="${esc(n.name)}" title="Copy">${icon(buildingId(n.kind === "Storage" ? "Industrial Storage Container" : n.kind === "Fluid Buffer" ? "Fluid Buffer" : n.kind === "Train" ? "Electric Locomotive" : n.kind), 22)}<span><small>${esc(n.kind)}${n.where ? `, at ${esc(n.where)}` : ""}</small>${esc(n.name)}</span></button>`).join("")}</div>` : ""}
         <h5>Build it</h5>
         <ol class="build-steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
         <h5>Parts for this route</h5>
         <table class="bill"><tbody>${billRows(r.parts.list())}</tbody></table>
+        <details class="costfold"><summary>What these parts cost to craft</summary>${costHtml(r.parts.list(), "")}</details>
+        ${!r.onSite && ["train", "truck", "drone"].includes(r.mode) ? galleryHtml(buildingId(stationBuilding(r.mode)), { max: 6, title: `${stationBuilding(r.mode)} in game (Satisfactory Wiki)` }) : ""}
         ${opts}
       </details>`;
     }).join("") + (g.water ? `<details class="routecard mode-pipe"><summary>${icon("Desc_Water_C", 22)}<b>Water</b><span class="spacer"></span><small>${fmt(g.water.rate)} m³/min</small></summary>
@@ -895,6 +974,12 @@ function renderLogiBody() {
       save(); renderTransport(); updateMap(); showDesignCard(true);
     }));
     body.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, `Copied "${b.dataset.copy}".`)));
+    body.querySelectorAll("[data-map-route]").forEach((b) => b.addEventListener("click", () => {
+      const r = lg.routes.find((x) => x.from === b.dataset.mapRoute);
+      if (!r) return;
+      map.frame([r.fromXY, r.toXY], 90);
+      openPopup({ type: "route", key: r.from, data: r }, r.fromXY);
+    }));
     if (openRoute) $(`#route-${openRoute}`)?.scrollIntoView({ block: "start" });
   } else if (logiView === "factory") {
     const f = g.factory;
@@ -913,6 +998,7 @@ function renderLogiBody() {
       `<h3>Products</h3>${f.products.map((p) => `<div class="route-row static">${icon(p.item, 22)}<b>${esc(itemName(data, p.item))}</b><span>${fmt(p.rate)}/min on ${p.lines > 1 ? `${p.lines}× ` : ""}${p.fluid ? "Pipe" : "Belt"} ${p.tier} into an ${p.fluid ? "Industrial Fluid Buffer" : "Industrial Storage Container"} named "${esc(g.name)} ${esc(itemName(data, p.item))} Output"</span></div>`).join("")}`;
   } else if (logiView === "materials") {
     body.innerHTML = `<table class="bill"><thead><tr><th>Building</th><th class="num">Amount</th></tr></thead><tbody>${billRows(g.bill)}</tbody></table>
+      ${costHtml(g.bill, "Parts to craft for all of it")}
       <p class="fine">Belt and pipe lengths are estimates: route length plus ${Math.round((LOGI.terrain - 1) * 100)}% for terrain, about 30 m from each extractor, and each factory row's length plus 16 m. Conveyor lifts are listed as Mk.1; build them at the same tier as their belt.</p>`;
   } else {
     const groups = {};

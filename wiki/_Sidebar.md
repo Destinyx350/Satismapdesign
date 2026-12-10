@@ -13,6 +13,7 @@
 - [[Logistics Build Guide]]
 - [[Blueprints]]
 - [[World Mining]]
+- [[World Mining]]
 - [[Platform Layout]]
 - [[Items and Machines]]
 - [[Formulas and Assumptions]]

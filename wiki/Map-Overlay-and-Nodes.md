@@ -2,7 +2,7 @@
 
 ## The map
 
-The planner shows the in-game map of Satisfactory 1.0 with every resource node at its real position:
+The planner shows the in-game map of Satisfactory 1.2 with every resource node at its real position:
 
 - all 459 miner and oil nodes
 - the oil and nitrogen resource-well satellites
@@ -18,11 +18,29 @@ Coordinates are the in-game ones in **metres**, as shown on the in-game map:
 
 ## Using the map
 
-- **Hover** a node to see its resource, purity, type, height, and how the plan uses it.
-- **Click** a node to select it. The **Nodes** tab shows it, with **Exclude from plans** for nodes you have already used elsewhere. Designing again then picks other nodes.
-- **Place factory** puts the factory where you click. *Let the planner place it* in the Summary switches back.
-- **Layers** hides resources you don't care about, or shows only the nodes the plan uses.
-- Pan by dragging. Zoom with the mouse wheel, a pinch, the + and − buttons, or the keyboard (arrow keys pan; + and − zoom when the map has focus). Zooming in loads a sharper map and shows used nodes as item pictures with their miner rate and clock.
+Everything on the map can be clicked. **Hover** anything for a one-line summary; **click** it for a card with details, pictures and actions. Esc or a click on empty map closes the card.
+
+| Click | The card shows | Actions |
+|---|---|---|
+| A node | Resource, purity, position and height, the best output with your miners, how the plan uses it | Exclude or include it, build the factory (or hub) here, open the resource's page |
+| An outpost or route | What it carries, distance and height, the vehicles it needs, every transport option with its effort | Switch the route to another option at once, open its build steps and parts, zoom to it |
+| A station | Its name, type and platforms, in-game screenshots | Copy the name, open the route |
+| The factory | Machines by type, size, floors, power | Blueprints, machines, move the factory |
+| A world outpost | Items, nodes by purity, rail length or flight, trains and cars or drones, platforms, miner power, all its names | Skip the whole outpost, download its station blueprints, show it in the list |
+| A rail segment | Length, which outposts it leads to, trains and passes an hour, signal advice | Zoom to it |
+| The hub | Everything arriving, stations, platforms, drone ports | All station blueprints, move the hub |
+
+Tools at the top of the map:
+
+- **Select**: click for details, drag to pan.
+- **Place factory** (**Place hub** in world mining) puts it where you click.
+- **Box select**: drag over an area to include nodes (in world mining: to mine them); hold Alt or Shift to exclude or skip them.
+- **Measure**: click points to measure a path. It shows each leg, the total, about how much railway that needs (+20% for terrain) and the train time. Double-click removes the last point; right-click or Esc clears.
+- **Add node** adds a custom node.
+- **Search**: type a resource, an outpost letter, a station name, the factory or hub name, or a coordinate such as `1200, -300`. Pick a result and the map flies there and opens its card.
+- **Layers**: the map style (the in-game map, the wiki's biome map, or a plain style), node pictures, labels, the 1 km grid, moving flow on routes, only the nodes the plan uses, and which resources to show.
+
+Pan by dragging. Zoom with the mouse wheel, a pinch, a double-click (Shift+double-click zooms out), the + and − buttons, or the keyboard (arrow keys pan; + and − zoom when the map has focus). Zooming in loads a sharper map and draws every node as its resource picture, with one to three dots for impure, normal and pure, and stations as building pictures. A scale bar sits in the bottom right. Moving dashes on each route show which way goods travel; they stop if your system asks for reduced motion.
 
 ## When you design a factory
 

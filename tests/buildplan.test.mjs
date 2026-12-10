@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { solvePlan, defaultRecipeSet } from "../js/planner.js";
 import { planLogistics } from "../js/logistics.js";
-import { buildGuide, guideText, pumpsFor, siteHeight, LOGI } from "../js/buildplan.js";
+import { buildGuide, guideText, pumpsFor, siteHeight, billCost, LOGI } from "../js/buildplan.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/game-data.json", import.meta.url)));
 const world = JSON.parse(readFileSync(new URL("../data/world-nodes.json", import.meta.url)));
@@ -91,4 +91,35 @@ test("factory manifolds: splitters and mergers match machine counts", () => {
 test("outpost ids are letters", async () => {
   const { outpostId } = await import("../js/logistics.js");
   assert.deepEqual([0, 1, 25, 26, 27].map(outpostId), ["A", "B", "Z", "AA", "AB"]);
+});
+
+test("route details: chain, timetable, buffers, power and build cost", () => {
+  for (const mode of ["train", "truck", "drone"]) {
+    const { guide } = guideFor({ Desc_ModularFrameHeavy_C: 10 }, { all: mode });
+    for (const r of guide.routes) {
+      assert.ok(r.chain.length >= 3, `${r.id} chain`);
+      assert.equal(r.chain[r.chain.length - 1].label, "Factory");
+      assert.ok(r.power.total > 0 && r.power.miners > 0);
+      assert.ok(r.timetable.rows.length === Object.keys(r.items).length);
+      for (const row of r.timetable.rows) {
+        assert.ok(row.bufferMin > 0);
+        if (r.mode === mode && !r.onSite) assert.ok(row.fill > 0 && row.fill <= 1.0001, `${r.id} ${mode} fill ${row.fill}`);
+      }
+    }
+  }
+  const { guide } = guideFor({ Desc_ModularFrameHeavy_C: 10 });
+  const cost = billCost(data, guide.bill);
+  assert.ok(Object.keys(cost.items).length > 5);
+  assert.ok(Object.keys(cost.items).every((i) => data.items[i]));
+});
+
+test("fluid trucks carry oil when trains are off (game 1.2)", () => {
+  const plan = solvePlan(data, { targets: { Desc_Plastic_C: 60 }, recipes: defaultRecipeSet(data) });
+  const lg = planLogistics(data, plan, { nodes: world, site: { x: 0, y: 0 }, autoSite: false, tech: { truck: true, train: false, drone: true, vehiclesOnly: true } });
+  const g = buildGuide(data, plan, lg, { name: "HQ", nodes: world });
+  const oil = g.routes.find((r) => r.items.Desc_LiquidOil_C && !r.onSite);
+  if (oil) {
+    assert.equal(oil.mode, "truck");
+    assert.ok(qty(g, "Fluid Truck") > 0 && qty(g, "Fluid Truck Station") >= 2);
+  }
 });

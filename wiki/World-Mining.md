@@ -1,12 +1,22 @@
 # World mining
 
-**World mining** plans the extraction of **every ore, oil and nitrogen node on the map** at full speed and brings it all to one hub, using **only trains, only drones, or both**.
+**World mining** plans the extraction of the ore, oil and nitrogen nodes you choose, **up to every node on the map**, at full speed and brings it all to one hub, using **only trains, only drones, or both**.
 
 Switch the planner to **World mining** at the top of the left panel, choose the methods and the hub, and press **Plan world mining**.
 
+## Choosing the nodes
+
+Under **Nodes to mine**:
+
+- **All that match** (the default): tick the resources you want (each shows how many of its nodes are chosen), use *All*, *None*, *Ores only* or *Oil and gas only*, and tick the purities (impure, normal, pure).
+- **Only nodes I pick**: start from none and click the nodes you want on the map.
+- On the map, click a node for its card and press **Mine this node** or **Skip this node**; Shift-click switches it at once (in *Only nodes I pick*, a plain click does). **Box select** takes every node in an area; hold Alt or Shift while dragging to skip them. A world outpost's card has **Skip this outpost**.
+- Chosen nodes are drawn bright, skipped ones grey. Once you have planned, every change re-plans straight away.
+- **Reset node choices** goes back to every node.
+
 ## What it mines
 
-All 459 miner and oil nodes plus the oil and nitrogen resource-well satellites, at the best miner and clock you have unlocked (Mk.3 at 250% by default, capped at one Mk.6 belt or Mk.2 pipe per node). At full settings the totals equal the game's world limits exactly:
+With every node chosen: all 459 miner and oil nodes plus the oil and nitrogen resource-well satellites, at the best miner and clock you have unlocked (Mk.3 at 250% by default, capped at one Mk.6 belt or Mk.2 pipe per node). At full settings the totals equal the game's world limits exactly:
 
 | Resource | Per minute |
 |---|---|
@@ -51,7 +61,7 @@ Train outposts connect to the hub through a **minimum spanning tree**: the short
 
 For each train outpost:
 
-1. **Cars needed**: enough freight cars per item to carry one round trip of output, plus 10%. A car holds 32 stacks, or 1,600 m³ of fluid.
+1. **Cars needed**: enough freight cars per item to carry one round trip of output, plus 10%. A car holds 32 stacks, or 2,400 m³ of fluid (game 1.2).
 2. **Train make-up**: one composition of up to 8 cars that every train on the route shares, with a locomotive at each end. A freight platform loads from at most two Mk.6 belts (2,400/min), so busy items get extra platforms.
 3. **Trains**: as many as the flow needs. They take turns at one station per end.
 
@@ -82,6 +92,10 @@ What the blueprints leave out:
 - **Drone ports.** Each port is tied to a separate in-game record, so they're placed by hand.
 
 Stations longer than 48 m don't fit any Blueprint Designer. Players report that such blueprints can still be placed but not opened in a designer; this is unverified.
+
+## Parts to craft
+
+**Everything to build, and the parts to craft** lists the miners, power shards, stations, platforms, containers, buffers, locomotives, cars, railway, signals, drone ports and drones, and adds up the parts their build recipes take (from the 1.2 game data).
 
 ## On the map
 

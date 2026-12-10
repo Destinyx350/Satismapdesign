@@ -51,7 +51,7 @@ These are planning estimates, not exact game values. Real speeds depend on terra
 
 | Method | Average speed | Time at each stop | Capacity |
 |---|---|---|---|
-| Train | 25 m/s | 30 s | 32 slots per freight car, 1,600 m³ per fluid car, up to 8 cars per train |
+| Train | 25 m/s | 30 s | 32 slots per freight car, 2,400 m³ per fluid car (game 1.2), up to 8 cars per train |
 | Truck | 14 m/s | 30 s | 48 slots |
 | Drone | 70 m/s | 30 s | 9 stacks per trip; one drone per port pair |
 
@@ -76,7 +76,8 @@ Power totals include factory machines plus miners and extractors at their clocks
 
 | Building | Number used |
 |---|---|
-| Freight Car | 32 slots, or 1,600 m³ at a Fluid Freight Platform |
+| Freight Car | 32 slots, or 2,400 m³ at a Fluid Freight Platform (1,600 m³ before 1.2) |
+| Fluid Truck | 3,200 m³ (new in 1.2), at Fluid Truck Stations |
 | Freight Platform | 48 slots |
 | Fluid Freight Platform | 2,400 m³ |
 | Truck | 48 slots |

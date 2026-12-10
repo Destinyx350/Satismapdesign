@@ -1,6 +1,6 @@
 # Satismapdesign
 
-A factory planner for **Satisfactory 1.0** that works out what to build and where to build it.
+A factory planner for **Satisfactory 1.2** (the latest version) that works out what to build and where to build it.
 
 Tell it what you want to make and how fast. It finds the best recipe mix and machine counts, picks real resource nodes on the in-game map, places your factory platform where hauling is shortest, and draws every outpost and transport route on the map: belts, pipes, trucks, trains or drones. An optional AI advisor (Claude) then reviews the design like a veteran player would.
 
@@ -12,19 +12,19 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Part | What you get |
 |---|---|
 | Production planner | Optimal recipes for any targets, solved with linear programming over all 276 machine recipes (standard, alternate and Converter). Machine counts, clock speeds, power, raw resources and byproducts. |
-| Real map | The in-game map with all 459 resource nodes plus the oil and nitrogen resource wells, at their real positions. Hover a node for details; exclude nodes you have already used. |
+| Interactive map | The in-game map (or the biome map, or a plain style) with all 459 resource nodes plus the oil and nitrogen resource wells, at their real positions, with resource pictures and purity dots. Click anything (node, outpost, route, station, factory, rail, hub) for a card with details, pictures and actions: switch a route's transport, exclude a node, copy a station name, download that outpost's station blueprints. Search the map, measure distances and rail length, box-select nodes, smooth zoom, moving flow on every route. |
 | Map overlay | The factory platform drawn to scale, outposts, and colour-coded transport routes with rates and distances. |
 | Site finder | From dozens of starting points, takes the nearest and purest nodes and moves the factory to their weighted geometric median; keeps the site with the least total rate × distance. |
 | Flow diagram | The whole production chain from raw resources to your products, with links sized by flow. |
-| Transport planner | Picks belt, pipe, truck, train or drone for each outpost and shows vehicle counts, round-trip times and the other options. |
-| Logistics build guide | For every route: named train stations, truck stations, drone ports, storage containers and fluid buffers; how many freight platforms (and which item each loads), freight cars, locomotives, belts by tier and length, pipes, pumps from the real height difference, poles, lifts, mergers and power shards; plus numbered build steps. Inside the factory: every row's belts, splitters, mergers, pipes and floor lifts. A full bill of materials, and one-click copy of all names. |
+| Transport planner | Picks belt, pipe, truck, train or drone for each outpost and shows vehicle counts, round-trip times and the other options. Fluid Trucks (new in 1.2) carry fluids by road. |
+| Logistics build guide | For every route: named train stations, truck stations, drone ports, storage containers and fluid buffers; how many freight platforms (and which item each loads), freight cars, locomotives, belts by tier and length, pipes, pumps from the real height difference, poles, lifts, mergers and power shards; plus numbered build steps. Each route also shows its chain of buildings as pictures (node to factory), a timetable (round trip, deliveries an hour, what each trip carries and how full it is), how long the factory's buffer lasts, and the power it draws. Inside the factory: every row's belts, splitters, mergers, pipes and floor lifts. A full bill of materials with the parts to craft for it, and one-click copy of all names. |
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
 | Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every recipe row: machines with recipe and clock set, splitter, merger and pipe-junction manifolds, belts and pipes at the right tier, power poles and wires, sized for your Blueprint Designer. Train station blueprints (station, platforms set to Load or Unload, track, storage) for every train route. Plus a 1:1 placement plan on foundations. |
-| Vehicles only | One switch moves every route beyond the factory yard to trains, trucks or drones (fluids by train, or packaged), with railway length, cars and stations. |
-| World mining | Every ore, oil and nitrogen node on the map brought to one hub by trains and/or drones: rail network, trains, cars, drones, every station named, and station blueprints. |
+| Vehicles only | One switch moves every route beyond the factory yard to trains, trucks or drones (fluids by train or Fluid Truck, or packaged for drones), with railway length, cars and stations. |
+| World mining | The ore, oil and nitrogen nodes you choose (by resource and purity, by clicking or by box select, or simply all of them) brought to one hub by trains and/or drones: rail network, trains, cars, drones, every station named, station blueprints, and the parts to craft for it all. |
 | Design reveal | Pressing Design plays the plan on the map: nodes light up, routes draw out, the factory appears at its real size, stations get named, and a checklist fills in. |
-| Item database | All 175 items, with pictures, and every recipe that makes or uses them. |
-| Machine database | Every recipe per machine, with inputs and outputs per minute at 100%, at 250%, and maxed out (250% with every Somersloop slot filled), plus belt-saturation counts. |
+| Item database | All 175 items, with pictures and screenshots from the wiki, every recipe that makes or uses them, and what unlocks each recipe. |
+| Machine database | Every recipe per machine, with inputs and outputs per minute at 100%, at 250%, and maxed out (250% with every Somersloop slot filled), plus belt-saturation counts, unlocks, and in-game screenshots. |
 | AI advisor | Claude reviews the computed plan, suggests a site, a build order and transport changes, and flags problems. Uses your own Anthropic API key. |
 
 ## Use it
@@ -91,10 +91,10 @@ wiki/                 wiki pages (synced to the GitHub wiki by a workflow)
 ## Updating game data
 
 ```bash
-python3 scripts/build_data.py
+python3 scripts/build_data_wiki.py --fetch
 ```
 
-This reads `third_party/satisfactorytools-data1.0.json` and writes `data/game-data.json`. To pick up a game update, replace the source file with a newer dump from [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools) and rerun the script.
+This downloads the Satisfactory Wiki's data pages (items, recipes and buildings, kept up to date from the game's `Docs.json`) into `third_party/wiki/` and writes `data/game-data.json` for the current game version (1.2). It prints what changed since the last build. Without `--fetch` it uses the copies already in `third_party/wiki/`. FICSMAS (seasonal event) items are left out. The older `scripts/build_data.py` builds the 1.0 data from SatisfactoryTools.
 
 ```bash
 python3 scripts/build_nodes.py
@@ -115,9 +115,9 @@ node scripts/build_blueprint_templates.mjs path/to/satisfactory-file-parser/src/
 ## Credits and licence
 
 - Code: MIT, see [LICENSE](LICENSE).
-- Game data: from the [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools) data dump, MIT licence, see [third_party/SATISFACTORYTOOLS-LICENSE](third_party/SATISFACTORYTOOLS-LICENSE).
+- Game data (1.2): from the [Satisfactory Wiki](https://satisfactory.wiki.gg/) data pages, by the wiki's contributors, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). `data/game-data.json` is derived from them and shared under the same licence; see [third_party/wiki/NOTICE.md](third_party/wiki/NOTICE.md). Extraction rates and machine footprints carried over from the [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools) 1.0 dump, MIT, see [third_party/SATISFACTORYTOOLS-LICENSE](third_party/SATISFACTORYTOOLS-LICENSE).
 - Resource node positions: from [rockfactory/satisfactory-logistics](https://github.com/rockfactory/satisfactory-logistics) (extracted from the game), MIT licence, see [third_party/ROCKFACTORY-SATISFACTORY-LOGISTICS-LICENSE](third_party/ROCKFACTORY-SATISFACTORY-LOGISTICS-LICENSE).
-- Item pictures and the map: game art owned by Coffee Stain Studios. They are **not stored in this repository**. The site shows them straight from the community [Satisfactory Wiki](https://satisfactory.wiki.gg/), which hosts them, and draws a badge or a sketched map when they can't load.
+- Item pictures, screenshots and the maps: game art owned by Coffee Stain Studios. They are **not stored in this repository**. The site shows them straight from the community [Satisfactory Wiki](https://satisfactory.wiki.gg/), which hosts them, and draws a badge or a sketched map when they can't load.
 - Anthropic SDK: Apache 2.0, see [js/vendor/ANTHROPIC-SDK-LICENSE](js/vendor/ANTHROPIC-SDK-LICENSE).
 - Blueprint reading and writing: [satisfactory-file-parser](https://github.com/etothepii4/satisfactory-file-parser), MIT, see [js/vendor/SATISFACTORY-FILE-PARSER-LICENSE.md](js/vendor/SATISFACTORY-FILE-PARSER-LICENSE.md). Blueprint templates and port positions were measured from that project's sample saves.
 

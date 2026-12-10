@@ -1,6 +1,6 @@
 # Satismapdesign wiki
 
-Satismapdesign plans a Satisfactory 1.0 factory from start to finish. You say what you want to make; it works out the recipes and machines, picks real resource nodes on the in-game map, places the factory, and plans how every resource gets there.
+Satismapdesign plans a Satisfactory 1.2 factory from start to finish. You say what you want to make; it works out the recipes and machines, picks real resource nodes on the in-game map, places the factory, and plans how every resource gets there.
 
 **Open the app:** https://destinyx350.github.io/Satismapdesign/
 

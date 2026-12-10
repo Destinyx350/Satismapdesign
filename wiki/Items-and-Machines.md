@@ -2,7 +2,7 @@
 
 ## Items tab
 
-Search any of the 175 items in game data 1.0. Every item and building has its picture from the Satisfactory Wiki. Each item page shows:
+Search any of the 175 items in game data 1.2. Every item and building has its picture from the Satisfactory Wiki, and many have a strip of in-game screenshots (click one to open it full size). Each recipe card says what unlocks it. Each item page shows:
 
 - Stack size, AWESOME Sink points, energy value, and whether it is radioactive.
 - **How to make it:** every recipe, standard and alternate, as a card (see below).

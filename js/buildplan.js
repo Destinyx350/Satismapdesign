@@ -14,6 +14,7 @@ export const LOGI = {
   freightPlatformSlots: 48,
   fluidPlatform: 2400,      // m3
   truckSlots: 48,
+  fluidTruck: 3200,         // m3, Fluid Truck (game 1.2)
   droneStacks: 9,
   storage: 24,              // Storage Container slots
   industrialStorage: 48,    // Industrial Storage Container slots
@@ -125,6 +126,7 @@ export function buildGuide(data, plan, lg, cfg = {}) {
         part(fluid ? `Pipeline ${t.tier}` : `Conveyor Belt ${t.tier}`, 80 * t.lines, "m", "outpost next to the factory");
         g.steps.push(`Run ${t.lines}× ${fluid ? "Pipeline" : "Conveyor Belt"} ${t.tier} (${fmtN(rate)}${fluid ? " m³" : ""}/min ${item(res).name}) straight into the ${HQ} ${fluid ? "fluid" : "input"} manifold on floor 1.`);
       }
+      addDetails(data, g, o, "belt", distance);
       return g;
     }
 
@@ -202,21 +204,43 @@ export function buildGuide(data, plan, lg, cfg = {}) {
     } else if (mode === "truck") {
       const T = TRANSPORT.truck;
       const tt = trip(distance, T.speed, T.dwell);
-      const slots = Object.entries(o.items).reduce((s, [res, rate]) => s + Math.ceil((rate * tt) / 60 / item(res).stack * 1.1), 0);
-      const trucks = Math.max(1, Math.ceil(slots / LOGI.truckSlots));
-      const loadName = `${o.id} ${label} Truck Load`;
-      const unloadName = `${HQ} ${o.id} ${label} Truck Unload`;
-      addName("Truck Station", loadName, o.id);
-      addName("Truck Station", unloadName, HQ);
-      part("Truck Station", 2);
-      part("Truck", trucks);
+      const solids = Object.entries(o.items).filter(([res]) => !item(res).liquid);
+      const fluids = Object.entries(o.items).filter(([res]) => item(res).liquid);
+      const slots = solids.reduce((s, [res, rate]) => s + Math.ceil((rate * tt) / 60 / item(res).stack * 1.1), 0);
+      const trucks = solids.length ? Math.max(1, Math.ceil(slots / LOGI.truckSlots)) : 0;
+      const solidLabel = solids.map(([r]) => shortName(data, r)).join("+");
+      if (trucks) {
+        const loadName = `${o.id} ${solidLabel} Truck Load`;
+        const unloadName = `${HQ} ${o.id} ${solidLabel} Truck Unload`;
+        addName("Truck Station", loadName, o.id);
+        addName("Truck Station", unloadName, HQ);
+        part("Truck Station", 2);
+        part("Truck", trucks);
+        g.steps.push(`At ${o.id}, build a Truck Station named "${loadName}" and set it to Load. Belt the outpost's ${solidLabel} into it.`);
+        g.steps.push(`At ${HQ}, build a Truck Station named "${unloadName}" and set it to Unload. Its output belts go into ${solids.map(([r]) => `"${HQ} ${shortName(data, r)} Buffer"`).join(" and ")} (Industrial Storage Containers), then into the input manifold.`);
+        for (const [r] of solids) { part("Industrial Storage Container", 1); addName("Storage", `${HQ} ${shortName(data, r)} Buffer`, HQ); }
+        g.steps.push(`Put fuel (Packaged Fuel, Solid Biofuel or Coal) in "${loadName}": trucks refuel there automatically.`);
+      }
+      let fluidTrucks = 0;
+      for (const [res, rate] of fluids) {
+        const n = Math.max(1, Math.ceil(((rate * tt) / 60) * 1.1 / LOGI.fluidTruck));
+        fluidTrucks += n;
+        const sn = shortName(data, res);
+        const loadName = `${o.id} ${sn} Fluid Load`;
+        const unloadName = `${HQ} ${o.id} ${sn} Fluid Unload`;
+        addName("Fluid Truck Station", loadName, o.id);
+        addName("Fluid Truck Station", unloadName, HQ);
+        part("Fluid Truck Station", 2);
+        part("Fluid Truck", n);
+        part("Industrial Fluid Buffer", 1);
+        addName("Fluid Buffer", `${HQ} ${sn} Buffer`, HQ);
+        g.steps.push(`Fluids ride Fluid Trucks (${fmtN(LOGI.fluidTruck)} m³ each, new in game 1.2): build a Fluid Truck Station "${loadName}" at ${o.id} (Load) and "${unloadName}" at ${HQ} (Unload). Pipe the ${item(res).name} into the first; the second outputs into an Industrial Fluid Buffer "${HQ} ${sn} Buffer". ${n} Fluid Truck${n > 1 ? "s" : ""}.`);
+      }
       part("Foundation 4m (FICSIT)", Math.round(distance * LOGI.terrain / 8), "", "road, optional but keeps trucks on track");
-      g.steps.push(`At ${o.id}, build a Truck Station named "${loadName}" and set it to Load. Belt the outpost's ${label} into it.`);
-      g.steps.push(`At ${HQ}, build a Truck Station named "${unloadName}" and set it to Unload. Its output belts go into ${Object.keys(o.items).map((r) => `"${HQ} ${shortName(data, r)} Buffer"`).join(" and ")} (Industrial Storage Containers), then into the input manifold.`);
-      for (const r of Object.keys(o.items)) { part("Industrial Storage Container", 1); addName("Storage", `${HQ} ${shortName(data, r)} Buffer`, HQ); }
-      g.steps.push(`Put fuel (Packaged Fuel, Solid Biofuel or Coal) in "${loadName}": trucks refuel there automatically.`);
-      g.steps.push(`Drive ${trucks} Truck${trucks > 1 ? "s" : ""} along the route once to record it (about ${fmtN(distance * LOGI.terrain)} m, round trip about ${Math.round(tt)} s), then set ${trucks > 1 ? "them" : "it"} to self-driving. A road of foundations helps the trucks keep to the path.`);
+      const all = trucks + fluidTrucks;
+      g.steps.push(`Drive ${all > 1 ? `each of the ${all} trucks` : "the truck"} along the route once to record it (about ${fmtN(distance * LOGI.terrain)} m, round trip about ${Math.round(tt)} s), then set ${all > 1 ? "them" : "it"} to self-driving. A road of foundations helps the trucks keep to the path.`);
       g.trip = tt;
+      g.vehicles = { trucks, fluidTrucks };
     } else if (mode === "drone") {
       const T = TRANSPORT.drone;
       const tt = trip(distance, T.speed, T.dwell);
@@ -236,6 +260,7 @@ export function buildGuide(data, plan, lg, cfg = {}) {
       for (const r of Object.keys(o.items)) { part("Industrial Storage Container", 1); addName("Storage", `${HQ} ${shortName(data, r)} Buffer`, HQ); }
       g.trip = tt;
     }
+    addDetails(data, g, o, mode, distance);
     return g;
   });
 
@@ -261,6 +286,124 @@ export function buildGuide(data, plan, lg, cfg = {}) {
   const seen = new Set();
   const uniqueNames = names.filter((n) => (seen.has(n.name) ? false : seen.add(n.name)));
   return { name: HQ, siteZ, routes, water, factory, bill: sortBill(bill.list()), names: uniqueNames };
+}
+
+const POWER = { "Train Station": 50, "Freight Platform": 50, "Fluid Freight Platform": 50, "Truck Station": 20, "Fluid Truck Station": 20, "Drone Port": 100, "Pipeline Pump Mk.1": 4, "Pipeline Pump Mk.2": 8 };
+
+/**
+ * Extra detail for one route: the chain of buildings from node to factory,
+ * a timetable (what each trip carries, how full the vehicles are),
+ * buffer time at the factory and the power the route draws.
+ */
+function addDetails(data, g, o, mode, distance) {
+  const item = (i) => data.items[i];
+  const count = (name) => g.parts.list().filter((p) => p.name === name).reduce((s, p) => s + p.qty, 0);
+  const total = Object.values(g.items).reduce((s, v) => s + v, 0);
+  // power
+  const miners = o.extraction.reduce((s, e) => s + data.extractors[e.extractor].power * Math.pow(e.clock, 1.321929), 0);
+  let stations = 0;
+  for (const [n, mw] of Object.entries(POWER)) stations += count(n) * mw;
+  g.power = { miners, stations, total: miners + stations, locomotivePeak: mode === "train" ? count("Electric Locomotive") * 110 : 0 };
+
+  // the chain, outpost to factory
+  const ex = [...new Set(o.extraction.map((e) => data.extractors[e.extractor].name))];
+  const chain = [{ name: ex[0], label: `${o.extraction.length}× ${ex.join(" / ")}`, sub: `${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}` }];
+  const lineOf = (res, rate) => { const t = beltFor(rate, item(res).liquid); return { name: item(res).liquid ? `Pipeline ${t.tier}` : `Conveyor Belt ${t.tier}`, t }; };
+  const main = Object.entries(g.items).sort(([, a], [, b]) => b - a)[0];
+  if (g.onSite || mode === "belt" || mode === "pipe") {
+    const l = lineOf(main[0], main[1]);
+    chain.push({ name: l.name, label: `${l.t.lines}× ${l.name}`, sub: g.onSite ? "into the factory" : `${(distance * LOGI.terrain / 1000).toFixed(2)} km` });
+    if (!g.onSite) chain.push({ name: item(main[0]).liquid ? "Fluid Buffer" : "Industrial Storage Container", label: "Buffer", sub: "at the factory" });
+  } else if (mode === "train") {
+    const p = g.platforms || [];
+    chain.push({ name: "Conveyor Belt Mk.5", label: "Belts to platforms", sub: `${p.length} platform${p.length > 1 ? "s" : ""}` });
+    chain.push({ name: "Train Station", label: "Load station", sub: g.names.find((n) => n.kind === "Train Station")?.name });
+    chain.push({ name: "Electric Locomotive", label: `${count("Electric Locomotive")} locomotives, ${count("Freight Car")} cars`, sub: `${(distance * LOGI.railTerrain / 1000).toFixed(2)} km of rail` });
+    chain.push({ name: "Train Station", label: "Unload station", sub: g.names.filter((n) => n.kind === "Train Station")[1]?.name });
+    chain.push({ name: p.some((x) => x.fluid) ? "Industrial Fluid Buffer" : "Industrial Storage Container", label: "Buffers", sub: `${p.length}, one per platform` });
+  } else if (mode === "truck") {
+    chain.push({ name: g.vehicles?.trucks ? "Truck Station" : "Fluid Truck Station", label: "Load station", sub: o.id });
+    if (g.vehicles?.trucks) chain.push({ name: "Truck", label: `${g.vehicles.trucks} Truck${g.vehicles.trucks > 1 ? "s" : ""}`, sub: "48 slots each" });
+    if (g.vehicles?.fluidTrucks) chain.push({ name: "Fluid Truck", label: `${g.vehicles.fluidTrucks} Fluid Truck${g.vehicles.fluidTrucks > 1 ? "s" : ""}`, sub: "3,200 m³ each" });
+    chain.push({ name: g.vehicles?.trucks ? "Truck Station" : "Fluid Truck Station", label: "Unload station", sub: "at the factory" });
+    chain.push({ name: "Industrial Storage Container", label: "Buffers", sub: "then the manifold" });
+  } else if (mode === "drone") {
+    chain.push({ name: "Drone Port", label: `${count("Drone Port") / 2} port${count("Drone Port") > 2 ? "s" : ""} here`, sub: "with Batteries" });
+    chain.push({ name: "Drone", label: `${count("Drone")} Drone${count("Drone") > 1 ? "s" : ""}`, sub: `${(distance / 1000).toFixed(2)} km flight` });
+    chain.push({ name: "Drone Port", label: "Ports at the factory", sub: "unload" });
+    chain.push({ name: "Industrial Storage Container", label: "Buffers", sub: "then the manifold" });
+  }
+  chain.push({ name: "Foundation 4m (FICSIT)", label: "Factory", sub: "input manifold" });
+  g.chain = chain;
+
+  // timetable
+  const tt = g.trip;
+  const rows = Object.entries(g.items).map(([res, rate]) => {
+    const fluid = !!item(res).liquid;
+    return { item: res, fluid, rate, perTrip: tt ? (rate * tt) / 60 : 0 };
+  });
+  let cap = 0, vehicles = 0, fill = null;
+  if (mode === "train" && g.platforms) {
+    vehicles = Math.max(1, Math.ceil(g.platforms.length / TRANSPORT.train.carsPerTrain));
+    for (const r of rows) {
+      const cars = g.platforms.filter((p) => p.res === r.item).length;
+      r.capacity = cars * (r.fluid ? LOGI.fluidCar : LOGI.freightCar * item(r.item).stack) * vehicles;
+      r.fill = r.perTrip / r.capacity;
+      r.unit = r.fluid ? "m³" : "items";
+      r.holder = `${cars} car${cars > 1 ? "s" : ""}`;
+    }
+  } else if (mode === "truck") {
+    vehicles = (g.vehicles?.trucks || 0) + (g.vehicles?.fluidTrucks || 0);
+    const slotCap = (g.vehicles?.trucks || 0) * LOGI.truckSlots;
+    const slotUse = rows.filter((r) => !r.fluid).reduce((s, r) => s + r.perTrip / item(r.item).stack, 0);
+    for (const r of rows) {
+      if (r.fluid) { const n = Math.max(1, Math.ceil(r.perTrip * 1.1 / LOGI.fluidTruck)); r.capacity = n * LOGI.fluidTruck; r.fill = r.perTrip / r.capacity; r.holder = `${n} fluid truck${n > 1 ? "s" : ""}`; }
+      else { r.capacity = slotCap * item(r.item).stack; r.fill = slotUse / slotCap; r.holder = `${g.vehicles.trucks} truck${g.vehicles.trucks > 1 ? "s" : ""}`; }
+      r.unit = r.fluid ? "m³" : "items";
+    }
+  } else if (mode === "drone") {
+    vehicles = count("Drone");
+    const use = rows.reduce((s, r) => s + r.perTrip / (r.fluid ? 100 : item(r.item).stack), 0);
+    for (const r of rows) { r.capacity = vehicles * LOGI.droneStacks * (r.fluid ? 100 : item(r.item).stack); r.fill = use / (vehicles * LOGI.droneStacks); r.unit = "items"; r.holder = `${vehicles} drone${vehicles > 1 ? "s" : ""}`; }
+  } else {
+    for (const r of rows) { const t = beltFor(r.rate, r.fluid); r.capacity = t.cap * t.lines; r.fill = r.rate / r.capacity; r.unit = r.fluid ? "m³/min" : "/min"; r.holder = `${t.lines}× ${r.fluid ? "Pipe" : "Belt"} ${t.tier}`; }
+  }
+  if (rows.length && rows[0].fill != null) fill = Math.max(...rows.map((r) => r.fill));
+  // buffer at the factory: how long it keeps the factory running if deliveries stop
+  for (const r of rows) {
+    const store = r.fluid ? (mode === "belt" || mode === "pipe" ? LOGI.fluidBuffer : LOGI.industrialFluidBuffer) : LOGI.industrialStorage * item(r.item).stack;
+    const boxes = mode === "train" && g.platforms ? Math.max(1, g.platforms.filter((p) => p.res === r.item).length) : 1;
+    r.bufferMin = (store * boxes) / r.rate;
+  }
+  g.timetable = {
+    trip: tt || 0,
+    vehicles,
+    tripsPerHour: tt ? (3600 / tt) * Math.max(1, vehicles) : 0,
+    rows,
+    fill,
+    total,
+  };
+}
+
+/** Building costs of a bill: { item: amount } using game data build recipes. Lengths per metre are estimates. */
+export function billCost(data, bill) {
+  const byName = {};
+  for (const b of Object.values(data.buildings || {})) byName[b.name] = b;
+  const perUnit = (name, unit) => {
+    if (unit !== "m") return 1;
+    if (name === "Railway") return 1 / 12;            // one Steel Pipe + Steel Beam per 12 m
+    if (/^Conveyor Belt|^Pipeline Mk/.test(name)) return 0.5; // about 0.5 parts per metre
+    return 1;
+  };
+  const out = {};
+  const missing = [];
+  for (const row of bill) {
+    const b = byName[row.name];
+    if (!b || !b.cost?.length) { if (!Object.values(data.items).some((i) => i.name === row.name)) missing.push(row.name); continue; }
+    const n = Math.ceil(row.qty * perUnit(row.name, row.unit));
+    for (const [it, q] of b.cost) out[it] = (out[it] || 0) + q * n;
+  }
+  return { items: out, missing };
 }
 
 /** Belts, splitters, mergers, pipes and lifts inside the main factory. */
@@ -312,7 +455,7 @@ function buildFactory(data, plan, lg, bill) {
 }
 
 const ORDER = ["Train Station", "Freight Platform", "Fluid Freight Platform", "Electric Locomotive", "Freight Car", "Railway",
-  "Truck Station", "Truck", "Foundation 4m (FICSIT)", "Drone Port", "Drone", "Industrial Storage Container", "Storage Container",
+  "Truck Station", "Truck", "Fluid Truck Station", "Fluid Truck", "Foundation 4m (FICSIT)", "Drone Port", "Drone", "Industrial Storage Container", "Storage Container",
   "Industrial Fluid Buffer", "Fluid Buffer", ...BELTS.map((b) => `Conveyor Belt ${b.name}`), "Conveyor Splitter", "Conveyor Merger",
   "Conveyor Lift Mk.1", "Conveyor Pole", ...PIPES.map((p) => `Pipeline ${p.name}`), "Pipeline Pump Mk.1", "Pipeline Pump Mk.2",
   "Valve", "Pipeline Support"];

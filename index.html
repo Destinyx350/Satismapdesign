@@ -260,6 +260,8 @@
         <p>Every recipe in the game (standard, alternate and Converter) goes into a linear program. The solver finds the cheapest mix of recipes that hits your targets. "Cheapest" depends on what you optimise for: fewest raw resources (scarce ores weigh more), least power, or a balance. Byproducts like Heavy Oil Residue are tracked and reported. The <em>Flow</em> tab draws the whole chain.</p>
         <h2>Resource nodes and the factory site</h2>
         <p>The map shows the real in-game map with all 459 resource nodes and the oil and nitrogen resource wells. The planner tries dozens of starting points. From each, it takes the nearest and purest nodes and moves the factory to where total hauling (rate × distance) is smallest, then keeps the best result. Click a node to exclude it if you have already used it, or place the factory yourself.</p>
+        <h2>The map</h2>
+        <p>Click anything on the map, a node, outpost, route, station, the factory, a rail segment or the hub, for a card with details, pictures and actions such as switching a route to another vehicle or copying a station name. Search the map by resource, outpost, station name or coordinates; measure distances and rail length; drag a box over nodes to include or exclude them; and change the map style under <em>Layers</em>.</p>
         <h2>Transport</h2>
         <p>Used nodes close together form an outpost. Each outpost gets one route to the factory, picked by distance and volume:</p>
         <ul>
@@ -268,7 +270,7 @@
           <li>Trains for 400+ items a minute over 1.2 km or more, and long fluid hauls.</li>
           <li>Trucks for medium volume and distance.</li>
         </ul>
-        <p>The <em>Transport</em> tab shows every option with vehicle counts and round-trip times, so you can choose differently.</p>
+        <p>The <em>Logistics</em> tab shows every option with vehicle counts and round-trip times, so you can choose differently. Each route also shows its buildings from node to factory as pictures, a timetable with how full each trip is, how long the buffer at the factory lasts, its power, and the parts to craft. Since game 1.2, Fluid Trucks (3,200 m³) carry fluids by road and a Freight Car holds 2,400 m³.</p>
         <h2>Platform</h2>
         <p>Machines are grouped by recipe into manifold rows on square floors of 8 m foundations, with a 6 m belt corridor per row. Open the <em>Platform</em> tab to see each floor.</p>
         <h2>AI advisor</h2>
@@ -276,11 +278,11 @@
         <h2>Blueprints</h2>
         <p>The <em>Blueprints</em> tab writes real blueprint files for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts, power poles and wires, sized for your Blueprint Designer. A placement plan shows where every module goes on your foundations, 1:1. Fluid rows get pipe-junction manifolds, and every train route gets station blueprints.</p>
         <h2>World mining</h2>
-        <p>Switch the planner to <em>World mining</em> to bring every ore, oil and nitrogen node on the map to one hub, using trains, drones or both. You get the rail network, every station, train and drone, and station blueprints.</p>
+        <p>Switch the planner to <em>World mining</em> to bring the ore, oil and nitrogen nodes you choose (by resource and purity, by clicking them or with <em>Box select</em>, or simply all of them) to one hub, using trains, drones or both. You get the rail network, every station, train and drone, station blueprints, and the parts to craft for it all.</p>
         <h2>Max-out numbers</h2>
         <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
         <h2>Credits</h2>
-        <p class="fine">Fan-made tool, not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios. Item pictures and the map are game art owned by Coffee Stain Studios. They are shown from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a>, which hosts them, and are not part of this project. Game data comes from <a href="https://github.com/greeny/SatisfactoryTools">SatisfactoryTools</a> (MIT). Node positions come from <a href="https://github.com/rockfactory/satisfactory-logistics">satisfactory-logistics</a> (MIT). Blueprints are written with <a href="https://github.com/etothepii4/satisfactory-file-parser">satisfactory-file-parser</a> (MIT).</p>
+        <p class="fine">Fan-made tool, not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios. Item pictures and the map are game art owned by Coffee Stain Studios. They are shown from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a>, which hosts them, and are not part of this project. Game data (1.2) comes from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a> data pages (CC BY-NC-SA 4.0), with extraction rates from <a href="https://github.com/greeny/SatisfactoryTools">SatisfactoryTools</a> (MIT). Node positions come from <a href="https://github.com/rockfactory/satisfactory-logistics">satisfactory-logistics</a> (MIT). Blueprints are written with <a href="https://github.com/etothepii4/satisfactory-file-parser">satisfactory-file-parser</a> (MIT).</p>
       </article>
     </section>
   </main>

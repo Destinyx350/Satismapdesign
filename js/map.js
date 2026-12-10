@@ -370,6 +370,7 @@ export class MapView {
     this.t = now / 1000;
     this.maybeLoadFull();
     this.hits = [];
+    this._labels = [];
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.drawGround();
     if (this.world) {
@@ -522,7 +523,7 @@ export class MapView {
         ctx.strokeStyle = "rgba(91,184,200,.6)"; ctx.lineWidth = 3; ctx.stroke();
       }
       if (used && z > 0.7 && this.opts.labels) {
-        pill(ctx, `${fmt(used.rate)}/min, ${Math.round(used.clock * 100)}%`, s.x + R + 6, s.y + 4, "#fff", "rgba(20,24,30,.88)");
+        this.label(`${fmt(used.rate)}/min, ${Math.round(used.clock * 100)}%`, s.x + R + 6, s.y + 4, "#fff", "rgba(20,24,30,.88)");
       }
     }
   }
@@ -573,7 +574,7 @@ export class MapView {
       if (q >= 1 && this.opts.labels && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
         const total = Object.values(r.items).reduce((s, v) => s + v, 0);
         const text = `${r.from}: ${modeName(mode)}, ${fmt(total)}/min, ${(r.distance / 1000).toFixed(1)} km`;
-        pill(ctx, text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", hot ? "rgba(40,48,58,.98)" : "rgba(20,24,30,.9)", col, true);
+        this.label(text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", hot ? "rgba(40,48,58,.98)" : "rgba(20,24,30,.9)", col, true);
       }
     });
   }
@@ -693,7 +694,8 @@ export class MapView {
         else ctx.fillRect(-L / 2, -Wd / 2, L, Wd);
         ctx.restore();
         this.addHit("station", key, { route: g, name, end }, { c: [s.x, s.y, Math.max(10, L / 2 + 2)] }, 5);
-        if (name && z > 0.3 && this.opts.labels) pill(ctx, name, s.x + 12, s.y + 18, "#fff", "rgba(20,24,30,.92)", col);
+        if (z > 0.75) buildingBadge(ctx, `bld:${{ train: "Train Station", truck: "Truck Station", drone: "Drone Port" }[g.mode]}`, s.x - 12, s.y - 30, 24, col, () => this.draw());
+        if (name && z > 0.3 && this.opts.labels) this.label(name, s.x + 12, s.y + 18, "#fff", hot ? "rgba(52,60,70,.98)" : "rgba(20,24,30,.92)", col);
       }
     }
     ctx.globalAlpha = 1;
@@ -762,6 +764,12 @@ export class MapView {
       }
       this.addHit("woutpost", o.id, o, { line: pts, w: 7 }, 1);
     });
+    // station or drone port pictures at the outposts once zoomed in
+    if (z > 0.6 && this._p >= 1) for (const o of w.outposts) {
+      const s = this.toScreen(o);
+      if (s.x < -30 || s.y < -30 || s.x > this.w + 30 || s.y > this.h + 30) continue;
+      buildingBadge(ctx, o.mode === "train" ? "bld:Train Station" : "bld:Drone Port", s.x - 14, s.y - 14 - Math.max(10, 350 * z * 0.6) - 26, 28, o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone, () => this.draw());
+    }
     // station names at the outposts
     if (z > 0.3 && this.opts.labels && this.stage(0.85, 1) > 0) {
       ctx.globalAlpha = this.stage(0.85, 1);
@@ -769,7 +777,7 @@ export class MapView {
         const s = this.toScreen(o);
         if (s.x < -50 || s.y < -50 || s.x > this.w + 50 || s.y > this.h + 50) continue;
         const text = o.mode === "train" ? `${o.names.load}: ${o.platforms.length} platforms, ${o.trains} train${o.trains > 1 ? "s" : ""}` : `${o.names.load}: ${o.drones} drone${o.drones > 1 ? "s" : ""}`;
-        pill(ctx, text, s.x + 14, s.y - 16, "#fff", "rgba(20,24,30,.92)", o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone);
+        this.label(text, s.x + 14, s.y - 16, "#fff", "rgba(20,24,30,.92)", o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone);
       }
       ctx.globalAlpha = 1;
     } else if (this.opts.labels && this.view.scale > 0.1 && this._p >= 1) {
@@ -816,6 +824,19 @@ export class MapView {
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(s.x - 9, s.y); ctx.lineTo(s.x + 9, s.y); ctx.moveTo(s.x, s.y - 9); ctx.lineTo(s.x, s.y + 9); ctx.stroke();
     pill(ctx, "AI suggested site", s.x + 28, s.y + 4, "#fff", "#a3168a");
+  }
+
+  /** A label that is skipped when it would cover one already drawn this frame. */
+  label(text, x, y, fg, bg, accent = null, center = false, font) {
+    const { ctx } = this;
+    ctx.font = font || "600 12px Barlow, sans-serif";
+    const w = ctx.measureText(text).width + 12 + (accent ? 6 : 0);
+    const left = center ? x - w / 2 : x;
+    const box = { x: left - 2, y: y - 13, w: w + 4, h: 24 };
+    if (this._labels.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h)) return false;
+    this._labels.push(box);
+    pill(ctx, text, x, y, fg, bg, accent, center, font);
+    return true;
   }
 
   /* ---------- tools: measure, box select, scale bar ---------- */
@@ -935,6 +956,15 @@ function strokePath(ctx, pts, color, width, dash = [], offset = 0) {
 
 function flowSpeed(mode) {
   return { belt: 30, pipe: 30, train: 60, truck: 40, drone: 70 }[mode] || 30;
+}
+
+/** A building picture in a small dark tile with a coloured edge. */
+function buildingBadge(ctx, id, x, y, size, col, redraw) {
+  const img = canvasIcon(id, redraw);
+  ctx.fillStyle = "rgba(20,24,30,.92)";
+  roundRect(ctx, x - 2, y - 2, size + 4, size + 4, 5); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x, y, size, size);
 }
 
 /** One to three small dots under a node: impure, normal, pure. */
