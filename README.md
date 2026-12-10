@@ -19,6 +19,8 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Transport planner | Picks belt, pipe, truck, train or drone for each outpost and shows vehicle counts, round-trip times and the other options. |
 | Logistics build guide | For every route: named train stations, truck stations, drone ports, storage containers and fluid buffers; how many freight platforms (and which item each loads), freight cars, locomotives, belts by tier and length, pipes, pumps from the real height difference, poles, lifts, mergers and power shards; plus numbered build steps. Inside the factory: every row's belts, splitters, mergers, pipes and floor lifts. A full bill of materials, and one-click copy of all names. |
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
+| Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts at the right tier, power poles and wires, sized for your Blueprint Designer. Plus a 1:1 placement plan on foundations. |
+| Design reveal | Pressing Design plays the plan on the map: nodes light up, routes draw out, the factory appears at its real size, stations get named, and a checklist fills in. |
 | Item database | All 175 items, with pictures, and every recipe that makes or uses them. |
 | Machine database | Every recipe per machine, with inputs and outputs per minute at 100%, at 250%, and maxed out (250% with every Somersloop slot filled), plus belt-saturation counts. |
 | AI advisor | Claude reviews the computed plan, suggests a site, a build order and transport changes, and flags problems. Uses your own Anthropic API key. |
@@ -69,12 +71,15 @@ js/db.js              item and machine reference pages
 js/ai.js              Claude advisor
 js/flow.js            production chain diagram
 js/buildplan.js       logistics build guide: names, stations, belts, pipes, pumps, bill of materials
+js/blueprint.js       blueprint modules, placement plan, .sbp/.sbpcfg writing, ZIP
+js/bpview.js          placement plan and module preview drawings
 js/icons.js           item and building pictures (loaded from the wiki)
 js/app.js             UI wiring and state
 js/vendor/            official Anthropic SDK bundled for the browser
 data/game-data.json   compact game data built from third_party/
 data/world-nodes.json every resource node and well, in metres
 data/images.json      wiki image URLs for items, buildings and the map
+data/blueprint-templates.json  measured ports and object templates for blueprints
 scripts/              data and SDK build scripts
 tests/                node:test suites
 wiki/                 wiki pages (synced to the GitHub wiki by a workflow)
@@ -96,6 +101,12 @@ python3 scripts/build_nodes.py
 python3 scripts/build_images.py
 ```
 
+```bash
+node scripts/build_blueprint_templates.mjs path/to/satisfactory-file-parser/src/test
+```
+
+`build_blueprint_templates.mjs` measures port positions and copies object templates from real saves into `data/blueprint-templates.json`.
+
 `build_nodes.py` converts the node dump in `third_party/` to `data/world-nodes.json`. `build_images.py` looks up the wiki image URL for every item and building (it needs network access to satisfactory.wiki.gg).
 
 ## Credits and licence
@@ -105,5 +116,6 @@ python3 scripts/build_images.py
 - Resource node positions: from [rockfactory/satisfactory-logistics](https://github.com/rockfactory/satisfactory-logistics) (extracted from the game), MIT licence, see [third_party/ROCKFACTORY-SATISFACTORY-LOGISTICS-LICENSE](third_party/ROCKFACTORY-SATISFACTORY-LOGISTICS-LICENSE).
 - Item pictures and the map: game art owned by Coffee Stain Studios. They are **not stored in this repository**. The site shows them straight from the community [Satisfactory Wiki](https://satisfactory.wiki.gg/), which hosts them, and draws a badge or a sketched map when they can't load.
 - Anthropic SDK: Apache 2.0, see [js/vendor/ANTHROPIC-SDK-LICENSE](js/vendor/ANTHROPIC-SDK-LICENSE).
+- Blueprint reading and writing: [satisfactory-file-parser](https://github.com/etothepii4/satisfactory-file-parser), MIT, see [js/vendor/SATISFACTORY-FILE-PARSER-LICENSE.md](js/vendor/SATISFACTORY-FILE-PARSER-LICENSE.md). Blueprint templates and port positions were measured from that project's sample saves.
 
 Satismapdesign is a fan-made tool and is not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios.

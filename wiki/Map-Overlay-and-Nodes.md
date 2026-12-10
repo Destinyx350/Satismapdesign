@@ -24,6 +24,19 @@ Coordinates are the in-game ones in **metres**, as shown on the in-game map:
 - **Layers** hides resources you don't care about, or shows only the nodes the plan uses.
 - Pan by dragging. Zoom with the mouse wheel, a pinch, the + and − buttons, or the keyboard (arrow keys pan; + and − zoom when the map has focus). Zooming in loads a sharper map and shows used nodes as item pictures with their miner rate and clock.
 
+## When you design a factory
+
+Pressing **Design my factory** plays the design on the map:
+
+1. The nodes the plan uses light up.
+2. Outposts appear and each route draws out from its outpost to the factory.
+3. The factory platform appears at its real size, from the blueprint placement plan.
+4. Station and drone-port markers appear at both ends of every train, truck and drone route, with their names.
+
+A **Factory design** card fills in step by step alongside: recipes and machines, nodes and outposts, routes, floors and blueprint modules, and stations. If your system asks for reduced motion, the map skips straight to the finished design.
+
+Zoom in on the factory to see the foundation grid and the blueprint modules of the ground floor, row by row. Zoom in on a station to read its name.
+
 ## Reading the overlay
 
 | Symbol | Meaning |
@@ -33,7 +46,9 @@ Coordinates are the in-game ones in **metres**, as shown on the in-game map:
 | Item picture in a ring | A node the plan uses. |
 | Red cross | A node you excluded. |
 | Dashed white circle | An outpost: used nodes grouped within 250 m of a centre. |
-| Amber square | The factory platform, to scale. Stacked shadows show extra floors. Zoom in to see machine rows. |
+| Amber square | The factory platform, to scale. Stacked shadows show extra floors. Zoom in to see the blueprint modules (amber) and hand-built rows (grey). |
+| Coloured bar at a route end | A train station (long bar, sized by its platforms) or truck station, in the route's colour, with its name. |
+| Coloured dot at a route end | A drone port, with its name. |
 | Blue line | Belt |
 | Cyan line | Pipe |
 | Red line with white dashes | Train |

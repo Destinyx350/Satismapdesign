@@ -11,6 +11,7 @@
 - [[Production Planner]]
 - [[Transport and Logistics]]
 - [[Logistics Build Guide]]
+- [[Blueprints]]
 - [[Platform Layout]]
 - [[Items and Machines]]
 - [[Formulas and Assumptions]]

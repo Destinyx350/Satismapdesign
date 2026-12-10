@@ -120,6 +120,7 @@
         </div>
         <canvas id="map" tabindex="0" aria-label="Map of the world with resource nodes. Hover a node for details; click it to select."></canvas>
         <div class="tooltip" id="tooltip" role="status" hidden></div>
+        <div class="design-card" id="design-card" aria-live="polite" hidden></div>
         <div class="hint" id="first-hint">
           <strong>All 459 resource nodes and the oil and nitrogen wells are on the map.</strong>
           Add what you want to make on the left and press <em>Design my factory</em>. The planner picks the nodes and places the factory for you.
@@ -134,7 +135,7 @@
           <button role="tab" aria-selected="false" data-sub="flow">Flow</button>
           <button role="tab" aria-selected="false" data-sub="steps">Machines</button>
           <button role="tab" aria-selected="false" data-sub="transport">Logistics</button>
-          <button role="tab" aria-selected="false" data-sub="platform">Platform</button>
+          <button role="tab" aria-selected="false" data-sub="platform">Blueprints</button>
           <button role="tab" aria-selected="false" data-sub="ai">AI advisor</button>
           <button role="tab" aria-selected="false" data-sub="nodes">Nodes</button>
         </nav>
@@ -144,7 +145,6 @@
         <div class="sub" id="sub-transport" hidden></div>
         <div class="sub" id="sub-platform" hidden>
           <div id="platform-info"></div>
-          <canvas id="platform" aria-label="Platform layout drawing"></canvas>
         </div>
         <div class="sub" id="sub-ai" hidden></div>
         <div class="sub" id="sub-nodes" hidden></div>
@@ -191,10 +191,12 @@
         <p>Machines are grouped by recipe into manifold rows on square floors of 8 m foundations, with a 6 m belt corridor per row. Open the <em>Platform</em> tab to see each floor.</p>
         <h2>AI advisor</h2>
         <p>The optimiser is maths and runs in your browser. The AI advisor adds judgement: it reviews the plan with Claude, suggests a build order, flags problems and can propose a different site. It needs your own Anthropic API key, which is sent only to the Anthropic API and stored only if you tick <em>Remember key</em>.</p>
+        <h2>Blueprints</h2>
+        <p>The <em>Blueprints</em> tab writes real blueprint files for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts, power poles and wires, sized for your Blueprint Designer. A placement plan shows where every module goes on your foundations, 1:1. Rows that use fluids are marked to build by hand for now.</p>
         <h2>Max-out numbers</h2>
         <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
         <h2>Credits</h2>
-        <p class="fine">Fan-made tool, not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios. Item pictures and the map are game art owned by Coffee Stain Studios. They are shown from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a>, which hosts them, and are not part of this project. Game data comes from <a href="https://github.com/greeny/SatisfactoryTools">SatisfactoryTools</a> (MIT). Node positions come from <a href="https://github.com/rockfactory/satisfactory-logistics">satisfactory-logistics</a> (MIT).</p>
+        <p class="fine">Fan-made tool, not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios. Item pictures and the map are game art owned by Coffee Stain Studios. They are shown from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a>, which hosts them, and are not part of this project. Game data comes from <a href="https://github.com/greeny/SatisfactoryTools">SatisfactoryTools</a> (MIT). Node positions come from <a href="https://github.com/rockfactory/satisfactory-logistics">satisfactory-logistics</a> (MIT). Blueprints are written with <a href="https://github.com/etothepii4/satisfactory-file-parser">satisfactory-file-parser</a> (MIT).</p>
       </article>
     </section>
   </main>

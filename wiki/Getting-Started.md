@@ -13,7 +13,7 @@ You now get:
 - **Flow:** a diagram of the whole production chain. **Open large view** shows it full screen.
 - **Machines:** every recipe step with count, clock speed, inputs, outputs and power.
 - **Logistics:** each outpost's route with named stations, platforms, belts, pipes and pumps, numbered build steps, the factory's internal belts, and a full bill of materials; see [[Logistics Build Guide]].
-- **Platform:** each floor of the factory, row by row.
+- **Blueprints:** blueprint files for each recipe row and a 1:1 placement plan; see [[Blueprints]].
 - **AI advisor:** an optional review by Claude; see [[AI Advisor]].
 - **Nodes:** the node you clicked, with exclude and include, plus node counts per resource.
 

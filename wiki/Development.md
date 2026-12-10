@@ -25,6 +25,8 @@ Node 20 or newer, no dependencies. The suites cover:
 - every producible item in every mode with every recipe set
 - node assignment, site finder, transport choice and platform layout
 - the real node set: counts, bounds, resource wells, multi-start site search, and a large plan
+- the logistics guide: stations, platforms, cars, names and manifold counts
+- blueprints: write and read back, connections, wires, recipes, clocks, designer size, belt slopes and clearances
 
 ## Structure
 
@@ -37,6 +39,9 @@ Node 20 or newer, no dependencies. The suites cover:
 | `js/db.js` | Item and machine pages |
 | `js/ai.js` | Claude advisor |
 | `js/flow.js` | Production chain diagram |
+| `js/buildplan.js` | Logistics build guide |
+| `js/blueprint.js` | Blueprint modules, placement plan, file writing and ZIP |
+| `js/bpview.js` | Placement plan and module preview drawings |
 | `js/icons.js` | Item and building pictures, with drawn fallbacks |
 | `js/app.js` | UI state, persistence, import and export |
 | `js/vendor/anthropic-sdk.mjs` | Official Anthropic SDK bundled for browsers |

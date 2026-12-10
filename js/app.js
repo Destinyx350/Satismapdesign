@@ -1,6 +1,8 @@
 import { solvePlan, defaultRecipeSet, allRecipeSet } from "./planner.js";
 import { planLogistics, WORLD, PURITY } from "./logistics.js";
-import { MapView, RESOURCE_COLORS, MODE_COLORS, modeName, fmt, drawPlatform } from "./map.js";
+import { MapView, RESOURCE_COLORS, MODE_COLORS, modeName, fmt } from "./map.js";
+import { DESIGNERS, planBlueprints, placementPlan, toBlueprint, writeBlueprintFiles, blueprintName, zip } from "./blueprint.js";
+import { drawPlacement, drawModule } from "./bpview.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
 import { setImages, icon, installFallback, mapImage, buildingId } from "./icons.js";
@@ -44,6 +46,7 @@ const state = {
   machine: null,
   hintSeen: false,
   factoryName: "HQ",
+  designer: "mk3",
 };
 
 /* ---------- persistence ---------- */
@@ -92,6 +95,7 @@ async function boot() {
       fetch("data/images.json").then((r) => r.json()).catch(() => ({ images: {} })),
       fetch("data/world-nodes.json").then((r) => r.json()).catch(() => []),
     ]);
+    fetch("data/blueprint-templates.json").then((r) => r.json()).then((t) => { T = t; if (plan) { computeBlueprints(); renderPlatform(); updateMap(); } }).catch(() => {});
     data = d;
     worldNodes = wn;
     setImages(im, data);
@@ -257,7 +261,7 @@ function showView(v) {
 function showSub(s) {
   $$(".subtabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.sub === s));
   $$(".sub").forEach((d) => { d.hidden = d.id !== `sub-${s}`; });
-  if (s === "platform" && lg) drawPlatform($("#platform"), data, lg.platform, floor);
+  if (s === "platform" && lg) drawBpCanvases();
 }
 function showItem(id) {
   state.item = id;
@@ -368,6 +372,7 @@ function design({ frame = false } = {}) {
   openRoute = null;
   aiAdvice = null;
   map.aiSite = null;
+  computeBlueprints();
   renderSummary();
   renderFlowTab();
   renderSteps();
@@ -377,6 +382,35 @@ function design({ frame = false } = {}) {
   renderNodesTab();
   updateMap();
   if (frame) map.frame([lg.site, ...lg.extraction.map((e) => e.node)], 70);
+  showDesignCard();
+  map.playReveal();
+}
+
+/* The design checklist that fills in while the map animates. */
+function showDesignCard(instant = false) {
+  const card = $("#design-card");
+  if (instant && card.hidden) return;
+  const machines = plan.steps.reduce((s, x) => s + x.count, 0);
+  const modes = {};
+  for (const r of lg.routes) { const m = r.chosen || r.best.mode; modes[m] = (modes[m] || 0) + 1; }
+  const modeText = Object.entries(modes).map(([m, n]) => `${n} ${modeName(m).toLowerCase()}${n > 1 ? "s" : ""}`).join(", ") || "belts only";
+  const stations = guide ? guide.names.filter((n) => /Station|Drone Port/.test(n.kind)).length : 0;
+  const modules = bp ? bp.bps.filter((b) => b.ok).reduce((s, b) => s + b.counts.length, 0) : 0;
+  const steps = [
+    [0.02, `${plan.steps.length} recipes chosen, ${machines} machines, ${fmt(lg.power.total)} MW`],
+    [0.22, `${lg.extraction.length} nodes picked in ${lg.outposts.length} outpost${lg.outposts.length === 1 ? "" : "s"}`],
+    [0.5, `${lg.routes.length} route${lg.routes.length === 1 ? "" : "s"} planned: ${modeText}`],
+    [0.8, `Factory placed: ${bp ? `${bp.placement.floors.length} floor${bp.placement.floors.length > 1 ? "s" : ""} of ${bp.placement.side} m, ${modules} blueprint modules` : `${lg.platform.side} m platform`}`],
+    [0.95, stations ? `${stations} station${stations === 1 ? "" : "s"} and ports named` : "No stations needed: everything arrives by belt or pipe"],
+  ];
+  card.innerHTML = `<header><b>Factory design</b><button class="remove" id="design-card-close" aria-label="Close">×</button></header>
+    <ul>${steps.map(([at, t]) => `<li data-at="${at}">${esc(t)}</li>`).join("")}</ul>
+    <div class="row"><button class="btn small" data-goto="platform">Blueprints</button><button class="btn small" data-goto="transport">Logistics</button></div>`;
+  card.hidden = false;
+  $("#design-card-close").addEventListener("click", () => { card.hidden = true; });
+  card.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showSub(b.dataset.goto)));
+  map.onReveal = (p) => card.querySelectorAll("li").forEach((li) => li.classList.toggle("done", p >= +li.dataset.at));
+  if (instant) map.onReveal(1);
 }
 
 function renderSummaryEmpty() {
@@ -396,7 +430,7 @@ function renderSummary() {
     <div class="kpis">
       <div class="kpi"><b>${machines}</b><small>machines</small></div>
       <div class="kpi"><b>${fmt(lg.power.total)}</b><small>MW of power</small></div>
-      <div class="kpi"><b>${lg.platform.floors.length}×</b><small>${lg.platform.side} m floor${lg.platform.floors.length > 1 ? "s" : ""}</small></div>
+      <div class="kpi"><b>${(bp?.placement || lg.platform).floors.length}×</b><small>${(bp?.placement || lg.platform).side} m floor${(bp?.placement || lg.platform).floors.length > 1 ? "s" : ""}</small></div>
     </div>
     <h3>Makes</h3>
     <div class="outputs">${Object.entries(plan.targets).map(([i, r]) => `<div class="out">${icon(i, 32)}<span><button class="link" data-item="${i}">${esc(itemName(data, i))}</button><br><b>${fmt(r)}</b> ${data.items[i].liquid ? "m³" : ""}/min</span></div>`).join("")}</div>
@@ -557,7 +591,7 @@ function renderLogiBody() {
       state.routeOverrides[b.dataset.route] = b.dataset.mode;
       lg.routes.find((x) => x.from === b.dataset.route).chosen = b.dataset.mode;
       openRoute = b.dataset.route;
-      save(); renderTransport(); updateMap();
+      save(); renderTransport(); updateMap(); showDesignCard(true);
     }));
     body.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, `Copied "${b.dataset.copy}".`)));
     if (openRoute) $(`#route-${openRoute}`)?.scrollIntoView({ block: "start" });
@@ -590,21 +624,132 @@ function renderLogiBody() {
 }
 let openRoute = null;
 
+/* ---------- blueprints ---------- */
+let T = null;            // blueprint templates
+let bp = null;           // { bps, placement, designer }
+let bpHighlight = null;
+
+function computeBlueprints() {
+  bp = null;
+  if (!T || !plan) return;
+  const designer = state.designer || "mk3";
+  try {
+    const bps = planBlueprints(data, T, plan, designer);
+    bp = { bps, placement: placementPlan(data, bps), designer };
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function bpName(b, v) {
+  return blueprintName(state.factoryName || "HQ", `${b.step.name} ${v.n}x`, 0, 1);
+}
+
+function bpDescription(b, v) {
+  const m = data.machines[b.step.machine].name;
+  return `Satismapdesign module: ${v.n}x ${m} making ${b.step.name} at ${Math.round(b.step.clock * 100)}%. ` +
+    `Inputs enter on the west edge, products leave on the east edge. Place ${v.times} of these side by side and join each belt line with a 2 m belt. ` +
+    `Connect power to the free slot on the first or last power pole.`;
+}
+
+async function blueprintFiles(list) {
+  const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+  const files = [];
+  for (const [b, v] of list) {
+    const name = bpName(b, v);
+    const out = writeBlueprintFiles(Parser, toBlueprint(T, v.mod, name, bpDescription(b, v)));
+    files.push({ name: `${name}.sbp`, data: out.sbp }, { name: `${name}.sbpcfg`, data: out.sbpcfg });
+  }
+  return files;
+}
+
+async function downloadBlueprints(list, zipName, btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Building…";
+  try {
+    const files = await blueprintFiles(list);
+    const blob = new Blob([zip(files)], { type: "application/zip" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = zipName;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = "Downloaded";
+  } catch (err) {
+    btn.textContent = "Failed";
+    $("#bp-msg").textContent = `Could not build the blueprints: ${err.message}`;
+  } finally {
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1600);
+  }
+}
+
 function renderPlatform() {
-  const p = lg.platform;
-  $("#platform-info").innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><b>${p.floors.length}</b><small>floor${p.floors.length > 1 ? "s" : ""}</small></div>
-      <div class="kpi"><b>${p.side} m</b><small>${p.side / 8}×${p.side / 8} foundations</small></div>
-      <div class="kpi"><b>${p.foundations}</b><small>foundations</small></div>
+  const el = $("#platform-info");
+  if (!T) { el.innerHTML = '<p class="warn">Blueprint data could not be loaded.</p>'; return; }
+  if (!bp) computeBlueprints();
+  if (!bp) { el.innerHTML = '<p class="empty">Design a factory first.</p>'; return; }
+  const { bps, placement } = bp;
+  const ok = bps.filter((b) => b.ok);
+  const files = ok.reduce((s, b) => s + b.variants.length, 0);
+  const modules = ok.reduce((s, b) => s + b.counts.length, 0);
+  const machinesBp = ok.reduce((s, b) => s + b.step.count, 0);
+  const machinesAll = bps.reduce((s, b) => s + b.step.count, 0);
+  const D = DESIGNERS[bp.designer];
+  if (floor >= placement.floors.length) floor = 0;
+  el.innerHTML = `
+    <div class="logi-head">
+      <label for="designer">Designer</label>
+      <select id="designer">${Object.entries(DESIGNERS).map(([k, d]) => `<option value="${k}" ${k === bp.designer ? "selected" : ""}>${d.name.replace("Blueprint Designer ", "")} (${d.size / 100} m)</option>`).join("")}</select>
+      <button class="btn accent small" id="bp-all" ${files ? "" : "disabled"}>Download all (${files} blueprint${files === 1 ? "" : "s"})</button>
     </div>
-    <p class="hint-text">Each row is one recipe: machines side by side with a belt corridor (blue) for the input manifold. Feed raw resources in on the bottom floor and send products up. Floors are about ${p.floorHeight} m apart.</p>
-    ${p.floors.length > 1 ? `<div class="floorpick" role="group" aria-label="Floor">${p.floors.map((_, i) => `<button class="btn small" data-floor="${i}" aria-pressed="${i === floor}">Floor ${i + 1}</button>`).join("")}</div>` : ""}`;
-  $("#platform-info").querySelectorAll("[data-floor]").forEach((b) => b.addEventListener("click", () => {
-    floor = +b.dataset.floor;
-    renderPlatform();
+    <p class="copy-msg" id="bp-msg" role="status"></p>
+    <div class="kpis">
+      <div class="kpi"><b>${modules}</b><small>modules to place</small></div>
+      <div class="kpi"><b>${machinesBp}/${machinesAll}</b><small>machines in blueprints</small></div>
+      <div class="kpi"><b>${placement.floors.length}×${placement.side} m</b><small>${placement.foundations} foundations</small></div>
+    </div>
+    <h3>Placement plan</h3>
+    <p class="hint-text" style="margin-top:0">Lay ${placement.floors.length > 1 ? `${placement.floors.length} floors of ` : ""}${placement.side / 8}×${placement.side / 8} foundations (8 m each) and place the modules exactly as drawn: one row per recipe, west edge to the left. Amber modules are blueprints; grey ones are built by hand. Blue marks where the input belts enter, green where products leave.</p>
+    ${placement.floors.length > 1 ? `<div class="floorpick" role="group" aria-label="Floor">${placement.floors.map((_, i) => `<button class="btn small" data-floor="${i}" aria-pressed="${i === floor}">Floor ${i + 1}</button>`).join("")}</div>` : ""}
+    <canvas id="placement" aria-label="Placement plan for floor ${floor + 1}"></canvas>
+    <h3>Modules</h3>
+    ${bps.map((b, i) => `
+      <section class="bprow ${b.ok ? "" : "manual"}" data-recipe="${b.step.recipe}">
+        <header>${icon(b.step.machine, 30)}<div><b>${esc(b.step.name)}</b><small>${b.step.count}× ${esc(data.machines[b.step.machine].name)} at ${Math.round(b.step.clock * 100)}%</small></div>
+          ${b.ok ? `<button class="btn small" data-bp="${i}">Download</button>` : ""}</header>
+        ${b.ok ? `<p class="hint-text" style="margin:2px 0 6px">${b.counts.length} module${b.counts.length > 1 ? "s" : ""}: ${b.variants.map((v) => `${v.times}× the ${v.n}-machine blueprint`).join(", ")}.</p>
+          <div class="bpvariants">${b.variants.map((v, j) => `<figure><canvas class="bpprev" data-row="${i}" data-var="${j}"></canvas>
+            <figcaption><b>${esc(bpName(b, v))}</b><br>${Math.ceil(v.mod.size.x / 100)}×${Math.ceil(v.mod.size.y / 100)} m, ${v.mod.counts.Build_ConveyorAttachmentSplitter_C || 0} splitters, ${v.mod.counts.Build_ConveyorAttachmentMerger_C || 0} mergers, ${Object.entries(v.mod.counts).filter(([k]) => k.startsWith("Build_ConveyorBelt")).reduce((s, [, n]) => s + n, 0)} belts, ${v.mod.counts.Build_PowerPoleMk2_C || 0} poles. Place ${v.times}×.</figcaption></figure>`).join("")}</div>`
+          : `<p class="hint-text" style="margin:2px 0 0">${esc(b.reason)}</p>`}
+      </section>`).join("")}
+    <h3>Use them in game</h3>
+    <ol class="build-steps">
+      <li>Unzip the download into <code>%LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames\\blueprints\\&lt;your session name&gt;\\</code> (on Steam Deck or Linux, the same path inside the game's Proton prefix).</li>
+      <li>Restart the game or reload the save. The blueprints appear under Blueprints in the build menu (Q).</li>
+      <li>Lay the foundation floor shown above, then place each module on it facing the same way: west edge left, as in the plan.</li>
+      <li>Join neighbouring modules with a 2 m belt on every belt line, and wire the first or last power pole of each module to your grid.</li>
+      <li>Feed each row's west input belts from the storage buffers named in the Logistics tab; send the east output belts to the next row or to product storage.</li>
+    </ol>
+    <p class="fine">Blueprints are written in the game's 1.0 format, which later versions also load. They contain machines with recipes and clock speeds set, splitters, mergers, belts, Power Pole Mk.2s and power lines; no foundations, so they snap onto your floor. Generated files are not checked in game by this site: if one fails to load, please report it.</p>`;
+  $("#designer").addEventListener("change", (e) => { state.designer = e.target.value; save(); computeBlueprints(); renderPlatform(); updateMap(); });
+  $("#bp-all").addEventListener("click", (e) => downloadBlueprints(ok.flatMap((b) => b.variants.map((v) => [b, v])), `${state.factoryName || "HQ"} blueprints.zip`, e.target));
+  el.querySelectorAll("[data-bp]").forEach((btn) => btn.addEventListener("click", () => {
+    const b = bps[+btn.dataset.bp];
+    downloadBlueprints(b.variants.map((v) => [b, v]), `${state.factoryName || "HQ"} ${b.step.name} blueprints.zip`, btn);
   }));
-  if (!$("#sub-platform").hidden) drawPlatform($("#platform"), data, p, floor);
+  el.querySelectorAll("[data-floor]").forEach((b) => b.addEventListener("click", () => { floor = +b.dataset.floor; renderPlatform(); }));
+  el.querySelectorAll(".bprow").forEach((sec) => {
+    sec.addEventListener("mouseenter", () => { bpHighlight = sec.dataset.recipe; drawPlacement($("#placement"), data, placement, floor, bpHighlight); });
+    sec.addEventListener("mouseleave", () => { bpHighlight = null; drawPlacement($("#placement"), data, placement, floor); });
+  });
+  if (!$("#sub-platform").hidden) drawBpCanvases();
+}
+
+function drawBpCanvases() {
+  if (!bp) return;
+  drawPlacement($("#placement"), data, bp.placement, floor, bpHighlight);
+  $$(".bpprev").forEach((c) => drawModule(c, data, bp.bps[+c.dataset.row].variants[+c.dataset.var].mod));
 }
 
 /* ---------- AI ---------- */
@@ -733,6 +878,8 @@ function updateMap() {
   map.onlyUsed = state.onlyUsed;
   map.logistics = lg;
   map.site = state.site;
+  map.placement = bp?.placement || null;
+  map.guide = lg ? guide : null;
   map.draw();
 }
 

@@ -40,6 +40,11 @@ export class MapView {
     this.images = { medium: null, full: null };
     this.view = { cx: (WORLD.minX + WORLD.maxX) / 2, cy: (WORLD.minY + WORLD.maxY) / 2, scale: 0.1 };
     this.tool = "select";
+    this.placement = null; // blueprint placement plan (metres)
+    this.guide = null;     // logistics guide (station names)
+    this.reveal = null;    // design animation { t0, dur }
+    this.onReveal = null;
+    this._p = 1;
     this.bind();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -209,14 +214,32 @@ export class MapView {
     return Math.abs(s.x - p.x) <= half && Math.abs(s.y - p.y) <= half;
   }
 
+  /** Play the design reveal: nodes, then routes, then the factory, then stations. */
+  playReveal(dur = 2600) {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { this.reveal = null; this.onReveal?.(1); this.draw(); return; }
+    this.reveal = { t0: performance.now(), dur };
+    this.draw();
+  }
+  stage(a, b) {
+    return Math.max(0, Math.min(1, (this._p - a) / (b - a)));
+  }
+
   draw() {
     if (!this.w) return;
+    if (this.reveal) {
+      this._p = (performance.now() - this.reveal.t0) / this.reveal.dur;
+      if (this._p >= 1) { this._p = 1; this.reveal = null; }
+      this.onReveal?.(this._p);
+      if (this.reveal && !this._raf) this._raf = requestAnimationFrame(() => { this._raf = null; this.draw(); });
+    } else this._p = 1;
     this.maybeLoadFull();
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.drawGround();
     if (this.logistics) this.drawRoutes();
     this.drawNodes();
     if (this.site) this.drawSite();
+    if (this.logistics && this.guide) this.drawStations();
     if (this.aiSite) this.drawAiSite();
   }
 
@@ -288,7 +311,12 @@ export class MapView {
       const pur = PURITY[n.purity] || 1;
       const r = (used ? 5 : 3) + pur * (z > 0.3 ? 1.6 : 1.1);
       const col = RESOURCE_COLORS[n.resource] || "#888";
-      ctx.globalAlpha = excluded ? 0.5 : this.logistics && !used ? 0.75 : 1;
+      const pop = used ? this.stage(0.02 + (n.x % 7) * 0.01, 0.3) : 1;
+      if (used && pop < 1) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, r + 4 + (1 - pop) * 26, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255,255,255,${0.8 * pop})`; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.globalAlpha = excluded ? 0.5 : this.logistics && !used ? 0.75 - 0.2 * (1 - this.stage(0, 0.2)) : pop;
       if (used && showIcons) {
         const R = 15;
         ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
@@ -323,19 +351,27 @@ export class MapView {
 
   drawRoutes() {
     const { ctx } = this;
+    const ring = this.stage(0.12, 0.32);
     for (const o of this.logistics.outposts) {
-      if (o.onSite) continue;
+      if (o.onSite || ring <= 0) continue;
       const s = this.toScreen(o);
+      ctx.globalAlpha = ring;
       const rad = Math.max(16, 250 * this.view.scale * 0.7);
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = "rgba(255,255,255,.85)";
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     }
-    for (const r of this.logistics.routes) {
+    const routes = this.logistics.routes;
+    routes.forEach((r, i) => {
+      const q = this.stage(0.25 + (i / Math.max(1, routes.length)) * 0.25, 0.55 + (i / Math.max(1, routes.length)) * 0.2);
+      if (q <= 0) return;
       const a = this.toScreen(r.fromXY);
-      const b = this.toScreen(r.toXY);
+      const full = this.toScreen(r.toXY);
+      const e = 1 - (1 - q) ** 3;
+      const b = { x: a.x + (full.x - a.x) * e, y: a.y + (full.y - a.y) * e };
       const mode = r.chosen || r.best.mode;
       const col = MODE_COLORS[mode];
       ctx.lineCap = "round";
@@ -359,37 +395,117 @@ export class MapView {
       }
       ctx.setLineDash([]);
       // Label 60% of the way out from the factory, only if the line is long enough to read.
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 140) {
+      if (q >= 1 && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
         const total = Object.values(r.items).reduce((s, v) => s + v, 0);
         const text = `${r.from}: ${modeName(mode)}, ${fmt(total)}/min, ${(r.distance / 1000).toFixed(1)} km`;
         pill(ctx, text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", "rgba(20,24,30,.9)", col, true);
       }
-    }
+    });
+  }
+
+  /** Factory size: the blueprint placement plan when known, else the rough layout. */
+  factoryShape() {
+    if (this.placement) return { side: this.placement.side, floors: this.placement.floors.length, kind: "placement" };
+    if (this.logistics) return { side: this.logistics.platform.side, floors: this.logistics.platform.floors.length, kind: "platform" };
+    return { side: 80, floors: 1, kind: "none" };
   }
 
   drawSite() {
     const { ctx } = this;
     const s = this.toScreen(this.site);
-    const side = this.logistics?.platform.side || 80;
-    const px = Math.max(18, side * this.view.scale);
-    const floors = this.logistics?.platform.floors.length || 1;
+    const shape = this.factoryShape();
+    const side = shape.side;
+    const grow = this.logistics ? this.stage(0.55, 0.85) : 1;
+    if (grow <= 0) return;
+    const ease = 1 - (1 - grow) ** 3;
+    const px = Math.max(18, side * this.view.scale) * (0.6 + 0.4 * ease);
+    const floors = shape.floors;
+    ctx.globalAlpha = ease;
     for (let i = Math.min(floors, 4) - 1; i > 0; i--) {
       ctx.fillStyle = "rgba(120,70,0,.45)";
       ctx.fillRect(s.x - px / 2 + i * 3, s.y - px / 2 - i * 3, px, px);
     }
-    ctx.fillStyle = "rgba(255,181,71,.9)";
+    ctx.fillStyle = px > 110 && shape.kind === "placement" ? "rgba(38,43,50,.92)" : "rgba(255,181,71,.9)";
     ctx.strokeStyle = "#5a3500";
     ctx.lineWidth = 2;
     ctx.fillRect(s.x - px / 2, s.y - px / 2, px, px);
     ctx.strokeRect(s.x - px / 2, s.y - px / 2, px, px);
-    if (this.logistics && px > 110) {
+    const k = px / side;
+    if (px > 110 && shape.kind === "placement") {
+      // foundation grid and the real blueprint modules of the ground floor
+      ctx.strokeStyle = "rgba(255,255,255,.08)";
+      ctx.lineWidth = 1;
+      if (k * 8 > 5) for (let i = 0; i <= side; i += 8) {
+        ctx.beginPath(); ctx.moveTo(s.x - px / 2 + i * k, s.y - px / 2); ctx.lineTo(s.x - px / 2 + i * k, s.y + px / 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s.x - px / 2, s.y - px / 2 + i * k); ctx.lineTo(s.x + px / 2, s.y - px / 2 + i * k); ctx.stroke();
+      }
+      const f = this.placement.floors[0];
+      ctx.font = `600 ${Math.max(9, Math.min(13, 3 * k))}px Barlow, sans-serif`;
+      for (const row of f.rows) {
+        for (const m of row.mods) {
+          const x = s.x - px / 2 + (row.x + m.x) * k, y = s.y - px / 2 + row.y * k;
+          ctx.fillStyle = m.bp ? "rgba(255,181,71,.85)" : "rgba(154,166,178,.45)";
+          ctx.fillRect(x, y, m.w * k, m.d * k);
+          ctx.strokeStyle = m.bp ? "#7a4d00" : "#6f7b88";
+          ctx.strokeRect(x, y, m.w * k, m.d * k);
+        }
+        if (k > 1.4) {
+          const lx = s.x - px / 2 + row.x * k, ly = s.y - px / 2 + (row.y + row.d) * k;
+          ctx.fillStyle = "rgba(20,24,30,.9)";
+          const lw = ctx.measureText(row.step.name).width;
+          ctx.fillRect(lx, ly, lw + 6, 15);
+          ctx.fillStyle = "#e8ecf0";
+          ctx.fillText(row.step.name, lx + 3, ly + 11);
+        }
+      }
+    } else if (this.logistics && px > 110) {
       const f = this.logistics.platform.floors[0];
-      const k = px / side;
       ctx.fillStyle = "rgba(30,24,16,.8)";
       for (const row of f.rows) for (const m of row.machines) ctx.fillRect(s.x - px / 2 + m.x * k, s.y - px / 2 + m.y * k, m.w * k, m.l * k);
     }
+    ctx.globalAlpha = 1;
     const label = this.logistics ? `Factory, ${side}×${side} m, ${floors} floor${floors > 1 ? "s" : ""}` : "Factory";
     pill(ctx, label, s.x, s.y - px / 2 - 16 - Math.min(floors - 1, 3) * 3, "#2a1a00", FACTORY, null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
+  }
+
+  /** Station markers at both ends of every train, truck and drone route, named. */
+  drawStations() {
+    const { ctx } = this;
+    const show = this.stage(0.82, 1);
+    if (show <= 0) return;
+    const half = this.factoryShape().side / 2 + 6;
+    const z = this.view.scale;
+    ctx.globalAlpha = show;
+    for (const g of this.guide.routes) {
+      if (g.onSite || !["train", "truck", "drone"].includes(g.mode)) continue;
+      const r = this.logistics.routes.find((x) => x.from === g.id);
+      if (!r) continue;
+      const dx = r.fromXY.x - this.site.x, dy = r.fromXY.y - this.site.y;
+      const t = half / Math.max(Math.abs(dx), Math.abs(dy), 1);
+      const fEnd = { x: this.site.x + dx * t, y: this.site.y + dy * t };
+      const d = Math.hypot(dx, dy) || 1;
+      const oEnd = { x: r.fromXY.x - (dx / d) * 40, y: r.fromXY.y - (dy / d) * 40 };
+      const names = g.names.filter((n) => /Station|Drone Port/.test(n.kind));
+      const ends = [[oEnd, names[0]?.name], [fEnd, names[1]?.name]];
+      const col = MODE_COLORS[g.mode];
+      const ang = Math.atan2(dy, dx);
+      for (const [p, name] of ends) {
+        const s = this.toScreen(p);
+        const L = g.mode === "train" ? Math.max(14, (16 + 16 * (g.platforms?.length || 1)) * z) : Math.max(10, 14 * z);
+        const Wd = g.mode === "train" ? Math.max(6, 10 * z) : Math.max(8, 10 * z);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(g.mode === "train" ? ang : 0);
+        ctx.fillStyle = "rgba(20,24,30,.9)";
+        ctx.fillRect(-L / 2 - 2, -Wd / 2 - 2, L + 4, Wd + 4);
+        ctx.fillStyle = col;
+        if (g.mode === "drone") { ctx.beginPath(); ctx.arc(0, 0, Wd / 2, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(-L / 2, -Wd / 2, L, Wd);
+        ctx.restore();
+        if (name && z > 0.3) pill(ctx, name, s.x + 12, s.y + 18, "#fff", "rgba(20,24,30,.92)", col);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   drawAiSite() {

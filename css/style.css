@@ -372,3 +372,28 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .frow header small { color: var(--muted); }
 .frow table { font-size: 12.5px; }
 .frow thead th { padding-top: 8px; }
+
+/* Blueprints tab */
+#placement { width: 100%; border: 1px solid var(--line); border-radius: var(--r-m); display: block; }
+.bprow { background: var(--raise); border: 1px solid var(--line); border-left: 5px solid var(--factory); border-radius: var(--r-m); padding: 10px; margin-bottom: 8px; }
+.bprow.manual { border-left-color: var(--faint); opacity: 0.85; }
+.bprow header { display: flex; align-items: center; gap: 10px; }
+.bprow header div { flex: 1; min-width: 0; }
+.bprow header small { display: block; color: var(--muted); }
+.bpvariants { display: grid; gap: 8px; }
+.bpvariants figure { margin: 0; }
+.bpprev { width: 100%; border-radius: var(--r-s); display: block; }
+.bpvariants figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.bpvariants figcaption b { color: var(--ink); font-family: ui-monospace, monospace; font-weight: 500; }
+code { background: #11151a; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* Design checklist on the map */
+.design-card { position: absolute; z-index: 5; left: 10px; top: 60px; width: 300px; background: rgba(21, 25, 30, 0.95); border: 1px solid var(--line); border-top: 3px solid var(--factory); border-radius: var(--r-m); padding: 10px 12px; font-size: 13px; }
+.design-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-family: var(--cond); font-size: 16px; }
+.design-card ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.design-card li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 3px 0; color: var(--faint); transition: color .3s; }
+.design-card li::before { content: ""; width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
+.design-card li.done { color: var(--ink); }
+.design-card li.done::before { background: var(--ok); border-color: var(--ok); }
+@media (max-width: 900px) { .design-card { width: auto; right: 10px; top: auto; bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { .design-card li { transition: none; } }
