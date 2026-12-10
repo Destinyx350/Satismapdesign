@@ -124,3 +124,38 @@ export function drawModule(canvas, data, mod) {
     }
   }
 }
+
+/** Top-down preview of a station blueprint: units along the track, containers and belts. */
+export function drawStation(canvas, st) {
+  const { ctx, w, h } = setup(canvas, 110);
+  const ents = st.objects.filter((o) => o.type === "SaveEntity");
+  const xs = ents.map((e) => e.transform.translation.x), ys = ents.map((e) => e.transform.translation.y);
+  const minX = Math.min(...xs) - 900, maxX = Math.max(...xs) + 900, minY = Math.min(...ys) - 600, maxY = Math.max(...ys) + 600;
+  const k = Math.min((w - 16) / (maxX - minX), (h - 16) / (maxY - minY));
+  const ox = (w - (maxX - minX) * k) / 2, oy = (h - (maxY - minY) * k) / 2;
+  const X = (x) => ox + (x - minX) * k, Y = (y) => oy + (y - minY) * k;
+  ctx.fillStyle = "#14181d";
+  ctx.fillRect(0, 0, w, h);
+  for (const e of ents) {
+    const cls = e.typePath.split(".").pop();
+    const t = e.transform.translation;
+    if (cls === "Build_RailroadTrackIntegrated_C") {
+      const l = e.properties.mSplineData.values[1].properties.Location.value;
+      ctx.strokeStyle = "#9aa6b2"; ctx.lineWidth = Math.max(2, 150 * k);
+      ctx.beginPath(); ctx.moveTo(X(t.x), Y(t.y)); ctx.lineTo(X(t.x + l.x), Y(t.y + l.y)); ctx.stroke();
+    } else if (cls.startsWith("Build_ConveyorBelt")) {
+      const v = e.properties.mSplineData.values; const l = v[v.length - 1].properties.Location.value;
+      ctx.strokeStyle = "#3d7cff"; ctx.lineWidth = Math.max(1.5, 60 * k);
+      ctx.beginPath(); ctx.moveTo(X(t.x), Y(t.y)); ctx.lineTo(X(t.x + l.x), Y(t.y + l.y)); ctx.stroke();
+    }
+  }
+  for (const e of ents) {
+    const cls = e.typePath.split(".").pop();
+    const t = e.transform.translation;
+    const box = (wd, ht, fill) => { ctx.fillStyle = fill; ctx.fillRect(X(t.x - wd / 2), Y(t.y - ht / 2), wd * k, ht * k); };
+    if (cls === "Build_TrainStation_C") box(1500, 1000, "#9aa6b2");
+    else if (cls === "Build_TrainDockingStation_C") box(1500, 1000, "#e5533d");
+    else if (cls === "Build_TrainDockingStationLiquid_C") box(1500, 1000, "#00b4d8");
+    else if (cls === "Build_StorageContainerMk2_C") box(500, 700, "#ffb547");
+  }
+}

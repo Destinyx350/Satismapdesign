@@ -8,6 +8,7 @@ Each recipe row is split into **modules** that fit your Blueprint Designer (Mk.1
 
 - **Machines** in a row, each with its **recipe set** and its **clock speed** (machines in a row share one underclock so the output is exact; no Power Shards needed).
 - **Input manifolds**, one per ingredient: a line of Conveyor Splitters with a short belt into each machine. The second and later ingredients run on manifolds further out and 3.5 m higher, so their feed belts pass over the first manifold.
+- **Fluid manifolds** for fluid ingredients and products: a line of Pipeline Junctions with a short pipe to each machine, on Pipeline Mk.1 (up to 300 m³/min) or Mk.2. Fluid inputs sit above the solid ones and flow down into the machines; fluid outputs sit on the first output level so they never have to climb.
 - **An output manifold**: Conveyor Mergers collecting each machine's output.
 - **Belts at the right tier**: feed belts sized for one machine, manifolds for the whole row (up to Mk.6).
 - **Power**: a Power Pole Mk.2 for every two machines, wired to the machines and chained. The first and last pole each keep a free slot for your grid.
@@ -30,8 +31,8 @@ The plan shows each floor at 1:1 on 8 m foundations: one row per recipe, modules
 
 ## What isn't generated (yet)
 
-- **Fluids.** Rows whose recipe uses a fluid (Refinery, Blender, Packager, and fluid recipes in other machines) are marked "build by hand". Use the **Factory belts** view of the Logistics tab for them.
 - **Converter, Quantum Encoder and Particle Accelerator** rows. There is no reliable sample data for their ports yet.
+- **Pumps inside modules.** Fluid manifolds are at most a few metres high; if you feed them from far below, add pumps on your supply pipe.
 - **Foundations, lifts between floors, and the belts between rows.** Those depend on your terrain and layout; the Logistics guide lists them.
 - **Ammo and Nobelisk recipes.** Their in-game paths are unknown, so the machine is placed without a recipe.
 
@@ -45,12 +46,25 @@ Blueprints are written in the game's **1.0 format** (save version 46), which lat
 
 `scripts/build_blueprint_templates.mjs` rebuilds `data/blueprint-templates.json` from the sample files of [satisfactory-file-parser](https://github.com/etothepii4/satisfactory-file-parser) (MIT), which also reads and writes the files (bundled in `js/vendor/`).
 
-The test suite builds modules for Constructors, Smelters, Assemblers, Foundries and Manufacturers. It writes the files, reads them back, and checks:
+The test suite builds modules for Constructors, Smelters, Assemblers, Foundries, Manufacturers, Refineries (Plastic, Alumina Solution), Blenders (Battery, Cooling System) and Packagers, plus train stations. It writes the files, reads them back, and checks:
 
-- every belt end sits within 1 cm of its port
+- every belt and pipe end sits within 1 cm of its port
 - every connection and wire is linked both ways
 - every machine has its recipe and clock
 - everything fits inside the designer
-- feed belts climb no steeper than 35° and clear lower manifolds by at least 80 cm
+- feed belts and pipes climb no steeper than 35° and clear lower manifolds by at least 80 cm
+- station tracks meet end to end, platforms link to their neighbours, and Load/Unload is set
 
 **The files have not been loaded in the game by this project.** If a blueprint fails to load or looks wrong, please open an issue with the file attached.
+
+## Train stations
+
+Every train route gets two **station blueprints**, one for each end. They're in the Blueprints tab of a factory plan, and in the World tab for world mining. Each holds:
+
+- the Train Station and one platform per freight car, in train order, each with its own linked 16 m track piece
+- each platform set to **Load** (outpost) or **Unload** (factory or hub)
+- an **Industrial Storage Container** belted to each freight platform's lower port: the input side when loading, the output side when unloading
+
+You add the station name (the game stores it outside the building), power to the station, the track at both ends, and pipes on Fluid Freight Platforms. Drone ports and truck stations are placed by hand because each is tied to a separate in-game record.
+
+Port positions for platforms, containers, pipes and junctions were measured the same way as for machines: from real saves.

@@ -19,16 +19,23 @@ if (!DIR) { console.error("usage: build_blueprint_templates.mjs <sample folder>"
 const buf = (f) => new Uint8Array(readFileSync(join(DIR, f))).buffer;
 const clone = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === "bigint" ? Number(v) : v)));
 
-const MACHINES = ["Build_ConstructorMk1_C", "Build_SmelterMk1_C", "Build_AssemblerMk1_C", "Build_ManufacturerMk1_C", "Build_FoundryMk1_C"];
+const MACHINES = ["Build_ConstructorMk1_C", "Build_SmelterMk1_C", "Build_AssemblerMk1_C", "Build_ManufacturerMk1_C", "Build_FoundryMk1_C",
+  "Build_OilRefinery_C", "Build_Blender_C", "Build_Packager_C"];
+const STATIONS = ["Build_TrainStation_C", "Build_TrainDockingStation_C", "Build_TrainDockingStationLiquid_C", "Build_RailroadTrackIntegrated_C",
+  "Build_StorageContainerMk2_C", "Build_IndustrialTank_C"];
 const PARTS = ["Build_ConveyorAttachmentSplitter_C", "Build_ConveyorAttachmentMerger_C",
   "Build_ConveyorBeltMk1_C", "Build_ConveyorBeltMk2_C", "Build_ConveyorBeltMk3_C", "Build_ConveyorBeltMk4_C", "Build_ConveyorBeltMk5_C", "Build_ConveyorBeltMk6_C",
-  "Build_PowerPoleMk1_C", "Build_PowerPoleMk2_C", "Build_PowerPoleMk3_C", "Build_PowerLine_C"];
+  "Build_PowerPoleMk1_C", "Build_PowerPoleMk2_C", "Build_PowerPoleMk3_C", "Build_PowerLine_C",
+  "Build_Pipeline_C", "Build_PipelineMK2_C", "Build_PipelineJunction_Cross_C"];
 // Runtime state that must not go into a blueprint.
 const DROP_ENTITY = new Set(["mCurrentManufacturingProgress", "mLastProductivityMeasurementProduceDuration", "mLastProductivityMeasurementDuration",
   "mCurrentProductivityMeasurementProduceDuration", "mCurrentProductivityMeasurementDuration", "mProductivityMonitorEnabled", "mIsProducing",
   "mCurrentRecipe", "mCurrentPotential", "mPendingPotential", "mConveyorChainActor", "mCurrentOutputIndex", "mCurrentInputIndex",
-  "mWireInstances", "mCachedLength", "mSplineData", "mDidFirstTimeUse", "mManufacturingSpeed"]);
-const DROP_COMPONENT = new Set(["mConnectedComponent", "mWires", "mAllowedItemDescriptors", "mPipeNetworkID"]);
+  "mWireInstances", "mCachedLength", "mSplineData", "mDidFirstTimeUse", "mManufacturingSpeed",
+  "mSnappedPassthroughs", "mRailroadTrack", "mIsInLoadMode", "mTimeSinceLastLoadTransferUpdate", "mTimeSinceLastUnloadTransferUpdate",
+  "mSmoothedUnloadRate", "mSmoothedLoadRate", "mInfo"]);
+const DROP_COMPONENT = new Set(["mConnectedComponent", "mWires", "mAllowedItemDescriptors", "mPipeNetworkID", "mHiddenConnections",
+  "mConnectedTo", "mRailroadTrackConnection", "platformOwner", "mConnectedComponents"]);
 
 // ---- 1. the 1.0 save with the most buildings ----
 console.log("parsing 264_ohne_Mods.sav ...");
@@ -67,12 +74,12 @@ const mode = (list) => {
 function measurePorts(className) {
   const acc = {};
   for (const e of objs.filter((o) => cls(o) === className)) {
-    for (const c of objs.filter((o) => o.parentEntityName === e.instanceName && o.typePath.endsWith("FGFactoryConnectionComponent"))) {
+    for (const c of objs.filter((o) => o.parentEntityName === e.instanceName && /FGFactoryConnectionComponent|FGPipeConnection/.test(o.typePath))) {
       const ref = c.properties.mConnectedComponent?.value?.pathName;
       const other = ref && byName.get(ref);
       const belt = other && byName.get(other.parentEntityName);
-      if (!belt || !cls(belt).startsWith("Build_ConveyorBelt")) continue;
-      const end = beltEnd(belt, ref.endsWith("ConveyorAny0") ? 0 : 1);
+      if (!belt || !/^Build_(ConveyorBelt|Pipeline(MK2)?_C$)/.test(cls(belt))) continue;
+      const end = beltEnd(belt, /ConveyorAny0$|PipelineConnection0$/.test(ref) ? 0 : 1);
       if (!end) continue;
       const lp = local(e, end.pos).map(Math.round);
       const ld = qrot(inv(e.transform.rotation), end.dir);
@@ -113,6 +120,10 @@ function emptyInventory(prop) {
   }
   return prop;
 }
+const SPLINE = /^Build_(ConveyorBelt|Pipeline(MK2)?_C$)/;
+function zeroFluid(props) {
+  if (props?.mFluidBox?.value && typeof props.mFluidBox.value.value === "number") props.mFluidBox.value.value = 0;
+}
 function template(className) {
   const candidates = objs.filter((o) => cls(o) === className);
   if (!candidates.length) return null;
@@ -121,10 +132,12 @@ function template(className) {
   const e = candidates.map((x) => [x, comps(x).length]).sort((a, b) => b[1] - a[1])[0][0];
   const ent = clone(e);
   for (const k of Object.keys(ent.properties)) if (DROP_ENTITY.has(k)) delete ent.properties[k];
+  zeroFluid(ent.properties);
   const components = comps(e).map((c) => {
     const cc = clone(c);
     for (const k of Object.keys(cc.properties)) if (DROP_COMPONENT.has(k)) delete cc.properties[k];
     if (cc.properties.mInventoryStacks) emptyInventory(cc.properties.mInventoryStacks);
+    zeroFluid(cc.properties);
     if (cc.properties.mCachedFeetOffset) for (const f of cc.properties.mCachedFeetOffset.values || []) if (f.properties?.OffsetZ) f.properties.OffsetZ.value = 0;
     return { name: cc.instanceName.split(".").pop(), typePath: cc.typePath, properties: cc.properties, trailingData: cc.trailingData };
   });
@@ -134,8 +147,8 @@ function template(className) {
     properties: ent.properties,
     specialProperties: ent.specialProperties?.type === "PowerLineSpecialProperties" ? { type: "PowerLineSpecialProperties" } : ent.specialProperties,
     components,
-    splineTemplate: className.startsWith("Build_ConveyorBelt") ? clone(e.properties.mSplineData.values[0]) : undefined,
-    splineArrayTemplate: className.startsWith("Build_ConveyorBelt") ? (() => { const p = clone(e.properties.mSplineData); p.values = []; return p; })() : undefined,
+    splineTemplate: SPLINE.test(className) ? clone(e.properties.mSplineData.values[0]) : undefined,
+    splineArrayTemplate: SPLINE.test(className) ? (() => { const p = clone(e.properties.mSplineData); p.values = []; return p; })() : undefined,
     wireTemplate: className === "Build_PowerLine_C" ? (() => { const p = clone(e.properties.mWireInstances); return p; })() : undefined,
     lengthTemplate: className === "Build_PowerLine_C" ? clone(e.properties.mCachedLength) : undefined,
     potentialTemplate: undefined,
@@ -159,6 +172,46 @@ if (!classes.Build_ConveyorBeltMk6_C && classes.Build_ConveyorBeltMk5_C) {
 // A float property template for clock speeds.
 const pot = objs.find((o) => o.properties?.mCurrentPotential);
 const potentialTemplate = pot ? clone(pot.properties.mCurrentPotential) : null;
+
+// Junctions are often dropped onto an existing pipe, which puts the pipe
+// end at the centre; the true ports are one metre out on each axis.
+if (classes.Build_PipelineJunction_Cross_C) classes.Build_PipelineJunction_Cross_C.ports = {
+  Connection0: { local: [-100, 0, 0], dir: [1, 0, 0], agree: "measured 107" },
+  Connection1: { local: [100, 0, 0], dir: [1, 0, 0], agree: "measured 107" },
+  Connection2: { local: [0, 100, 0], dir: [0, 1, 0], agree: "measured 265" },
+  Connection3: { local: [0, -100, 0], dir: [0, -1, 0], agree: "measured 270" },
+};
+// Stations, platforms, tracks and buffers.
+for (const c of STATIONS) {
+  const t = template(c);
+  if (!t) { console.log("no sample for", c); continue; }
+  t.ports = measurePorts(c);
+  classes[c] = t;
+}
+if (classes.Build_RailroadTrackIntegrated_C) {
+  const tr = objs.find((o) => cls(o) === "Build_RailroadTrackIntegrated_C");
+  classes.Build_RailroadTrackIntegrated_C.splineTemplate = clone(tr.properties.mSplineData.values[0]);
+  classes.Build_RailroadTrackIntegrated_C.splineArrayTemplate = (() => { const p = clone(tr.properties.mSplineData); p.values = []; return p; })();
+}
+// Station geometry measured from a real station with platforms (the unit's
+// local X axis runs along the track; each unit is 16 m long).
+const station0 = objs.find((o) => cls(o) === "Build_TrainStation_C");
+const stTrack = byName.get(station0.properties.mRailroadTrack.value.pathName);
+const stationGeometry = { unitLength: 1600, trackOffset: local(station0, tr(stTrack)).map(Math.round), trackRotation: stTrack.transform.rotation, unitRotation: station0.transform.rotation };
+// Property shapes for platform and track links.
+const pc = objs.find((o) => o.typePath.endsWith("FGTrainPlatformConnection") && o.properties.mConnectedTo && o.properties.mRailroadTrackConnection);
+const pcDir = objs.find((o) => o.typePath.endsWith("FGTrainPlatformConnection") && o.properties.mComponentDirection);
+const pcOwner = objs.find((o) => o.typePath.endsWith("FGTrainPlatformConnection") && o.properties.platformOwner);
+const tc = objs.find((o) => o.typePath.endsWith("FGRailroadTrackConnectionComponent") && o.properties.mConnectedComponents?.values?.length);
+const railTemplates = {
+  connectedTo: clone(pc.properties.mConnectedTo),
+  trackConnection: clone(pc.properties.mRailroadTrackConnection),
+  componentDirection: clone(pcDir.properties.mComponentDirection),
+  platformOwner: clone(pcOwner.properties.platformOwner),
+  trackConnected: (() => { const p = clone(tc.properties.mConnectedComponents); p.values = []; return p; })(),
+  railroadTrack: clone(station0.properties.mRailroadTrack),
+  loadMode: (() => { const d = objs.find((o) => o.properties?.mIsInLoadMode); return d ? clone(d.properties.mIsInLoadMode) : null; })(),
+};
 
 // Exact property shapes for connections, wire lists and recipes.
 const anyBeltComp = objs.find((o) => o.typePath.endsWith("FGFactoryConnectionComponent") && o.properties.mConnectedComponent);
@@ -202,6 +255,8 @@ const out = {
   config: clone(sample.config),
   potentialTemplate,
   propTemplates,
+  railTemplates,
+  stationGeometry,
   classes,
   recipes,
   items,

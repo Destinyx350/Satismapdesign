@@ -26,7 +26,8 @@ Node 20 or newer, no dependencies. The suites cover:
 - node assignment, site finder, transport choice and platform layout
 - the real node set: counts, bounds, resource wells, multi-start site search, and a large plan
 - the logistics guide: stations, platforms, cars, names and manifold counts
-- blueprints: write and read back, connections, wires, recipes, clocks, designer size, belt slopes and clearances
+- blueprints: write and read back, connections, wires, recipes, clocks, designer size, belt and pipe slopes and clearances, fluid machines, train stations
+- world mining: world totals, method choices, station sizes and capacity, rail network, station blueprints
 
 ## Structure
 
@@ -41,7 +42,8 @@ Node 20 or newer, no dependencies. The suites cover:
 | `js/flow.js` | Production chain diagram |
 | `js/buildplan.js` | Logistics build guide |
 | `js/blueprint.js` | Blueprint modules, placement plan, file writing and ZIP |
-| `js/bpview.js` | Placement plan and module preview drawings |
+| `js/bpview.js` | Placement plan, module and station preview drawings |
+| `js/worldmine.js` | World mining: outposts, hub, rail network, trains and drones |
 | `js/icons.js` | Item and building pictures, with drawn fallbacks |
 | `js/app.js` | UI state, persistence, import and export |
 | `js/vendor/anthropic-sdk.mjs` | Official Anthropic SDK bundled for browsers |

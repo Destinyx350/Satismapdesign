@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Parser } from "../js/vendor/satisfactory-file-parser.mjs";
-import { moduleSpec, splitModules, buildModule, toBlueprint, writeBlueprintFiles, zip, DESIGNERS } from "../js/blueprint.js";
+import { moduleSpec, splitModules, buildModule, buildStation, toBlueprint, writeBlueprintFiles, zip, DESIGNERS } from "../js/blueprint.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/game-data.json", import.meta.url)));
 const T = JSON.parse(readFileSync(new URL("../data/blueprint-templates.json", import.meta.url)));
@@ -26,9 +26,9 @@ function portWorld(objs, compName) {
   const ent = objs.find((o) => o.instanceName === comp.parentEntityName);
   const cls = ent.typePath.split(".").pop();
   const t = ent.transform.translation;
-  if (cls.startsWith("Build_ConveyorBelt")) {
+  if (ent.properties.mSplineData) {
     const pts = ent.properties.mSplineData.values;
-    const p = (compName.endsWith("ConveyorAny0") ? pts[0] : pts[pts.length - 1]).properties.Location.value;
+    const p = (/ConveyorAny0$|PipelineConnection0$|TrackConnection0$/.test(compName) ? pts[0] : pts[pts.length - 1]).properties.Location.value;
     const r = qrot(ent.transform.rotation, [p.x, p.y, p.z]);
     return [t.x + r[0], t.y + r[1], t.z + r[2]];
   }
@@ -43,6 +43,11 @@ const CASES = [
   ["Recipe_IronPlateReinforced_C", 3],
   ["Recipe_ModularFrameHeavy_C", 2],
   ["Recipe_IngotSteel_C", 3],
+  ["Recipe_Plastic_C", 2],
+  ["Recipe_AluminaSolution_C", 2],
+  ["Recipe_Battery_C", 2],
+  ["Recipe_PackagedWater_C", 3],
+  ["Recipe_CoolingSystem_C", 1],
 ];
 
 test("supported recipes report how many machines fit", () => {
@@ -51,7 +56,8 @@ test("supported recipes report how many machines fit", () => {
     assert.ok(s.ok, `${r}: ${s.reason}`);
     assert.ok(s.perModule >= 1);
   }
-  assert.equal(moduleSpec(data, T, "Recipe_Plastic_C", "mk3").ok, false); // refinery with fluids
+  assert.equal(moduleSpec(data, T, "Recipe_Plastic_C", "mk3").ok, true); // refinery with fluids
+  assert.equal(moduleSpec(data, T, "Recipe_SAMIngot_C", "mk3").ok, false); // converter: no port data
 });
 
 test("modules split evenly", () => {
@@ -115,12 +121,12 @@ test("zip contains both files", () => {
   assert.equal(new DataView(z.buffer).getUint32(z.length - 22, true), 0x06054b50);
 });
 
-test("feed belts climb no steeper than 35 degrees and clear lower manifolds", () => {
+test("feed belts and pipes climb no steeper than 35 degrees and clear lower manifolds", () => {
   for (const [recipe] of CASES) {
     const spec = moduleSpec(data, T, recipe, "mk3");
     const mod = buildModule(data, T, recipe, Math.min(2, spec.perModule), { designer: "mk3" });
     const manifolds = mod.lines.filter((l) => l.kind === "in");
-    for (const o of mod.objects.filter((x) => x.typePath.includes("ConveyorBelt") && x.type === "SaveEntity")) {
+    for (const o of mod.objects.filter((x) => /ConveyorBelt|Build_Pipeline(MK2)?_C$/.test(x.typePath) && x.type === "SaveEntity")) {
       const pts = o.properties.mSplineData.values.map((p) => p.properties.Location.value);
       const d = pts[pts.length - 1];
       const run = Math.hypot(d.x, d.y);
@@ -140,3 +146,47 @@ test("feed belts climb no steeper than 35 degrees and clear lower manifolds", ()
     }
   }
 });
+
+test("fluid modules use pipes and junctions, and the refinery is turned round", () => {
+  const mod = buildModule(data, T, "Recipe_AluminaSolution_C", 2, { designer: "mk3" });
+  assert.ok(mod.counts.Build_PipelineJunction_Cross_C >= 4);
+  assert.ok((mod.counts.Build_Pipeline_C || 0) + (mod.counts.Build_PipelineMK2_C || 0) >= 8);
+  const ref = mod.objects.find((o) => o.typePath.endsWith("Build_OilRefinery_C"));
+  assert.equal(ref.transform.rotation.z, 1);
+});
+
+for (const [name, platforms] of [
+  ["load, 2 freight", [{ load: true, rate: 600 }, { load: true, rate: 300 }]],
+  ["unload, freight + fluid", [{ load: false, rate: 900 }, { fluid: true, load: false, rate: 400 }]],
+]) {
+  test(`train station blueprint (${name}): writes, reads back, links tracks and platforms`, () => {
+    const st = buildStation(T, platforms);
+    const { back } = roundTrip(st, `station-${name}`);
+    const objs = back.objects;
+    assert.equal(objs.length, st.objects.length);
+    const units = objs.filter((o) => /Build_Train(Station|DockingStation(Liquid)?)_C$/.test(o.typePath.split(".").pop()));
+    assert.equal(units.length, platforms.length + 1);
+    // every unit owns a track, and neighbouring tracks meet end to end
+    const pos = (name) => portWorld(objs, name);
+    for (const o of objs.filter((x) => x.properties?.mConnectedComponents)) {
+      for (const v of o.properties.mConnectedComponents.values) {
+        const a = pos(o.instanceName), b = pos(v.pathName);
+        assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1, "tracks meet");
+      }
+    }
+    const links = objs.filter((o) => o.properties?.mConnectedTo).length;
+    assert.equal(links, platforms.length * 2);
+    // load mode only on loading platforms
+    for (const [i, p] of platforms.entries()) {
+      const u = units.find((o) => Math.abs(o.transform.translation.x - units[0].transform.translation.x - (i + 1) * 1600) < 1);
+      assert.equal(!!u.properties.mIsInLoadMode?.value, !!p.load);
+    }
+    // belts to the containers meet their ports
+    for (const o of objs) {
+      const ref = o.properties?.mConnectedComponent?.value?.pathName;
+      if (!ref) continue;
+      const a = pos(o.instanceName), b = pos(ref);
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1, `${o.instanceName} meets ${ref}`);
+    }
+  });
+}

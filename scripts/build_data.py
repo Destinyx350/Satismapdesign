@@ -34,7 +34,7 @@ FOOTPRINTS = {
 WORLD_LIMITS = {
     "Desc_OreIron_C": 92100,
     "Desc_OreCopper_C": 36900,
-    "Desc_Stone_C": 69900,
+    "Desc_Stone_C": 69300,
     "Desc_Coal_C": 42300,
     "Desc_OreGold_C": 15000,
     "Desc_RawQuartz_C": 13500,

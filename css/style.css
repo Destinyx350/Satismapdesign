@@ -397,3 +397,25 @@ code { background: #11151a; border: 1px solid var(--line); border-radius: 3px; p
 .design-card li.done::before { background: var(--ok); border-color: var(--ok); }
 @media (max-width: 900px) { .design-card { width: auto; right: 10px; top: auto; bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { .design-card li { transition: none; } }
+
+/* Planner mode switch and world mining */
+.modeswitch { margin-bottom: 16px; }
+.seg.seg2 { grid-template-columns: 1fr 1fr; }
+.seg.seg2 span { font-family: var(--cond); font-size: 15px; font-weight: 600; padding: 8px 4px; }
+.seg.seg3v span { font-size: 12.5px; }
+.hubname { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); }
+.hubname input { width: 100px; }
+body.world .factory-only { display: none !important; }
+.wtable td, .wtable th { font-size: 12.5px; }
+.outpost { background: var(--raise); border: 1px solid var(--line); border-left: 5px solid var(--rail); border-radius: var(--r-m); margin-bottom: 6px; padding: 0 10px; }
+.outpost.drone { border-left-color: var(--drone); }
+.outpost > summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; font-size: 13.5px; }
+.outpost > summary::-webkit-details-marker { display: none; }
+.outpost > summary small { margin-left: auto; color: var(--muted); }
+.outpost[open] { padding-bottom: 10px; }
+.outpost p { margin: 4px 0; font-size: 13px; color: var(--muted); }
+
+.stfig { margin: 0 0 10px; }
+.stprev, .stprev2 { width: 100%; border-radius: var(--r-s); display: block; }
+.stfig figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.stfig figcaption b { color: var(--ink); font-family: ui-monospace, monospace; font-weight: 500; }

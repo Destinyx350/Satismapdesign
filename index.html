@@ -33,6 +33,33 @@
     <section class="view planner" id="view-planner">
       <aside class="panel inputs" aria-label="What to build">
         <div class="inputs-scroll">
+          <div class="seg seg2 modeswitch" role="radiogroup" aria-label="Planner mode">
+            <label><input type="radio" name="planmode" value="factory" checked><span>Factory</span></label>
+            <label><input type="radio" name="planmode" value="world"><span>World mining</span></label>
+          </div>
+          <div id="world-inputs" hidden>
+            <h2>Mine the whole map</h2>
+            <p class="hint-text" style="margin-top:0">Extract every ore, oil and nitrogen node on the map at full speed and bring it all to one hub, by train and/or drone. You get the rail network, every station and train, the drones, and station blueprints.</p>
+            <details class="group" open>
+              <summary>Methods</summary>
+              <div class="checks">
+                <label class="check"><input type="checkbox" id="w-train" checked> Trains</label>
+                <label class="check"><input type="checkbox" id="w-drone" checked> Drones</label>
+              </div>
+              <p class="hint-text">With both, each outpost gets the better one: drones for light loads, trains for heavy loads and every fluid.</p>
+            </details>
+            <details class="group" open>
+              <summary>Hub</summary>
+              <div class="seg seg3v" role="radiogroup" aria-label="Hub location">
+                <label><input type="radio" name="hubmode" value="best" checked><span>Best centre</span></label>
+                <label><input type="radio" name="hubmode" value="middle"><span>Middle of map</span></label>
+                <label><input type="radio" name="hubmode" value="custom"><span>I'll place it</span></label>
+              </div>
+              <p class="hint-text" id="hub-hint">The point with the shortest total haul for everything.</p>
+              <label class="hubname">Hub name <input id="hub-name" maxlength="12" value="HUB"></label>
+            </details>
+          </div>
+          <div id="factory-inputs">
           <h2>What do you want to make?</h2>
           <div id="targets" class="targets"></div>
 
@@ -70,6 +97,7 @@
               <label><input type="radio" name="mode" value="power"><span>Least power</span></label>
             </div>
           </details>
+          </div>
 
           <details class="group" open>
             <summary>What you have unlocked</summary>
@@ -86,6 +114,7 @@
               <label class="check"><input type="checkbox" id="tech-train" checked> Trains</label>
               <label class="check"><input type="checkbox" id="tech-drone" checked> Drones</label>
             </div>
+            <label class="check factory-only" title="Every route beyond the factory yard (250 m) uses a vehicle"><input type="checkbox" id="vehicles-only"> Vehicles only: no long belts or pipes</label>
           </details>
         </div>
         <div class="design-bar">
@@ -137,6 +166,7 @@
           <button role="tab" aria-selected="false" data-sub="transport">Logistics</button>
           <button role="tab" aria-selected="false" data-sub="platform">Blueprints</button>
           <button role="tab" aria-selected="false" data-sub="ai">AI advisor</button>
+          <button role="tab" aria-selected="false" data-sub="world" hidden>World</button>
           <button role="tab" aria-selected="false" data-sub="nodes">Nodes</button>
         </nav>
         <div class="sub" id="sub-summary"></div>
@@ -147,6 +177,7 @@
           <div id="platform-info"></div>
         </div>
         <div class="sub" id="sub-ai" hidden></div>
+        <div class="sub" id="sub-world" hidden></div>
         <div class="sub" id="sub-nodes" hidden></div>
       </aside>
     </section>
@@ -192,7 +223,9 @@
         <h2>AI advisor</h2>
         <p>The optimiser is maths and runs in your browser. The AI advisor adds judgement: it reviews the plan with Claude, suggests a build order, flags problems and can propose a different site. It needs your own Anthropic API key, which is sent only to the Anthropic API and stored only if you tick <em>Remember key</em>.</p>
         <h2>Blueprints</h2>
-        <p>The <em>Blueprints</em> tab writes real blueprint files for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts, power poles and wires, sized for your Blueprint Designer. A placement plan shows where every module goes on your foundations, 1:1. Rows that use fluids are marked to build by hand for now.</p>
+        <p>The <em>Blueprints</em> tab writes real blueprint files for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts, power poles and wires, sized for your Blueprint Designer. A placement plan shows where every module goes on your foundations, 1:1. Fluid rows get pipe-junction manifolds, and every train route gets station blueprints.</p>
+        <h2>World mining</h2>
+        <p>Switch the planner to <em>World mining</em> to bring every ore, oil and nitrogen node on the map to one hub, using trains, drones or both. You get the rail network, every station, train and drone, and station blueprints.</p>
         <h2>Max-out numbers</h2>
         <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
         <h2>Credits</h2>

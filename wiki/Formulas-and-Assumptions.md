@@ -28,7 +28,7 @@ Used as upper bounds in the solver and for the "% of world" column.
 | Resource | Limit |
 |---|---|
 | Iron Ore | 92,100 |
-| Limestone | 69,900 |
+| Limestone | 69,300 |
 | Coal | 42,300 |
 | Copper Ore | 36,900 |
 | Caterium Ore | 15,000 |

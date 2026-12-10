@@ -12,6 +12,7 @@
 - [[Transport and Logistics]]
 - [[Logistics Build Guide]]
 - [[Blueprints]]
+- [[World Mining]]
 - [[Platform Layout]]
 - [[Items and Machines]]
 - [[Formulas and Assumptions]]

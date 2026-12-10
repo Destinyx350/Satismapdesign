@@ -40,6 +40,7 @@ export class MapView {
     this.images = { medium: null, full: null };
     this.view = { cx: (WORLD.minX + WORLD.maxX) / 2, cy: (WORLD.minY + WORLD.maxY) / 2, scale: 0.1 };
     this.tool = "select";
+    this.world = null;     // world mining plan
     this.placement = null; // blueprint placement plan (metres)
     this.guide = null;     // logistics guide (station names)
     this.reveal = null;    // design animation { t0, dur }
@@ -236,6 +237,13 @@ export class MapView {
     this.maybeLoadFull();
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.drawGround();
+    if (this.world) {
+      this.drawWorldNetwork();
+      this.drawNodes();
+      this.drawWorldHub();
+      if (this.aiSite) this.drawAiSite();
+      return;
+    }
     if (this.logistics) this.drawRoutes();
     this.drawNodes();
     if (this.site) this.drawSite();
@@ -401,6 +409,92 @@ export class MapView {
         pill(ctx, text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", "rgba(20,24,30,.9)", col, true);
       }
     });
+  }
+
+  /** World mining: rail network (double track), drone routes and outposts. */
+  drawWorldNetwork() {
+    const { ctx } = this;
+    const w = this.world;
+    const z = this.view.scale;
+    const ring = this.stage(0.1, 0.3);
+    for (const o of w.outposts) {
+      if (ring <= 0) break;
+      const s = this.toScreen(o);
+      ctx.globalAlpha = ring;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(10, 350 * z * 0.6), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 1;
+    const edges = w.network.edges;
+    // rails grow outwards from the hub
+    edges.forEach((e, i) => {
+      const q = this.stage(0.25 + (i / Math.max(1, edges.length)) * 0.35, 0.4 + (i / Math.max(1, edges.length)) * 0.35);
+      if (q <= 0) return;
+      const a = this.toScreen(e.a), full = this.toScreen(e.b);
+      const b = { x: a.x + (full.x - a.x) * q, y: a.y + (full.y - a.y) * q };
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(15,20,24,.8)"; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = MODE_COLORS.train; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.setLineDash([3, 6]); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    });
+    const drones = w.outposts.filter((o) => o.mode === "drone");
+    drones.forEach((o, i) => {
+      const q = this.stage(0.45 + (i / Math.max(1, drones.length)) * 0.3, 0.6 + (i / Math.max(1, drones.length)) * 0.3);
+      if (q <= 0) return;
+      const a = this.toScreen(o), hb = this.toScreen(w.hub);
+      const mx = (a.x + hb.x) / 2, my = (a.y + hb.y) / 2, dx = hb.x - a.x, dy = hb.y - a.y;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, this.w, this.h); ctx.clip();
+      ctx.strokeStyle = MODE_COLORS.drone; ctx.lineWidth = 3; ctx.setLineDash([2, 7]); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(a.x, a.y);
+      // draw a partial quadratic curve
+      const steps = 24;
+      for (let k = 1; k <= Math.round(steps * q); k++) {
+        const t = k / steps;
+        const x = (1 - t) ** 2 * a.x + 2 * (1 - t) * t * (mx - dy * 0.15) + t * t * hb.x;
+        const y = (1 - t) ** 2 * a.y + 2 * (1 - t) * t * (my + dx * 0.15) + t * t * hb.y;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    });
+    // station names at the outposts
+    if (z > 0.3 && this.stage(0.85, 1) > 0) {
+      ctx.globalAlpha = this.stage(0.85, 1);
+      for (const o of w.outposts) {
+        const s = this.toScreen(o);
+        if (s.x < -50 || s.y < -50 || s.x > this.w + 50 || s.y > this.h + 50) continue;
+        const text = o.mode === "train" ? `${o.names.load}: ${o.platforms.length} platforms, ${o.trains} train${o.trains > 1 ? "s" : ""}` : `${o.names.load}: ${o.drones} drone${o.drones > 1 ? "s" : ""}`;
+        pill(ctx, text, s.x + 14, s.y - 16, "#fff", "rgba(20,24,30,.92)", o.mode === "train" ? MODE_COLORS.train : MODE_COLORS.drone);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  drawWorldHub() {
+    const { ctx } = this;
+    const w = this.world;
+    const g = this.stage(0.6, 0.9);
+    if (g <= 0) return;
+    const s = this.toScreen(w.hub);
+    const r = 10 + 8 * g;
+    ctx.globalAlpha = g;
+    ctx.fillStyle = "rgba(255,181,71,.95)";
+    ctx.strokeStyle = "#5a3500";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.rect(s.x - r, s.y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#2a1a00";
+    ctx.font = "700 12px 'Barlow Semi Condensed', sans-serif";
+    ctx.fillText("★", s.x - 5, s.y + 5);
+    ctx.globalAlpha = 1;
+    const c = w.counts;
+    pill(ctx, `${w.hubName}: ${c.hubStations} train stations, ${c.hubPlatforms} platforms, ${c.dronePorts / 2} drone ports`, s.x, s.y - r - 16, "#2a1a00", "#ffb547", null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
   }
 
   /** Factory size: the blueprint placement plan when known, else the rough layout. */

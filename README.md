@@ -19,7 +19,9 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Transport planner | Picks belt, pipe, truck, train or drone for each outpost and shows vehicle counts, round-trip times and the other options. |
 | Logistics build guide | For every route: named train stations, truck stations, drone ports, storage containers and fluid buffers; how many freight platforms (and which item each loads), freight cars, locomotives, belts by tier and length, pipes, pumps from the real height difference, poles, lifts, mergers and power shards; plus numbered build steps. Inside the factory: every row's belts, splitters, mergers, pipes and floor lifts. A full bill of materials, and one-click copy of all names. |
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
-| Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts at the right tier, power poles and wires, sized for your Blueprint Designer. Plus a 1:1 placement plan on foundations. |
+| Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every recipe row: machines with recipe and clock set, splitter, merger and pipe-junction manifolds, belts and pipes at the right tier, power poles and wires, sized for your Blueprint Designer. Train station blueprints (station, platforms set to Load or Unload, track, storage) for every train route. Plus a 1:1 placement plan on foundations. |
+| Vehicles only | One switch moves every route beyond the factory yard to trains, trucks or drones (fluids by train, or packaged), with railway length, cars and stations. |
+| World mining | Every ore, oil and nitrogen node on the map brought to one hub by trains and/or drones: rail network, trains, cars, drones, every station named, and station blueprints. |
 | Design reveal | Pressing Design plays the plan on the map: nodes light up, routes draw out, the factory appears at its real size, stations get named, and a checklist fills in. |
 | Item database | All 175 items, with pictures, and every recipe that makes or uses them. |
 | Machine database | Every recipe per machine, with inputs and outputs per minute at 100%, at 250%, and maxed out (250% with every Somersloop slot filled), plus belt-saturation counts. |
@@ -72,7 +74,8 @@ js/ai.js              Claude advisor
 js/flow.js            production chain diagram
 js/buildplan.js       logistics build guide: names, stations, belts, pipes, pumps, bill of materials
 js/blueprint.js       blueprint modules, placement plan, .sbp/.sbpcfg writing, ZIP
-js/bpview.js          placement plan and module preview drawings
+js/bpview.js          placement plan, module and station preview drawings
+js/worldmine.js       world mining: outposts, hub, rail network, trains, drones
 js/icons.js           item and building pictures (loaded from the wiki)
 js/app.js             UI wiring and state
 js/vendor/            official Anthropic SDK bundled for the browser

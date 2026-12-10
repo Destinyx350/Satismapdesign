@@ -2,7 +2,9 @@ import { solvePlan, defaultRecipeSet, allRecipeSet } from "./planner.js";
 import { planLogistics, WORLD, PURITY } from "./logistics.js";
 import { MapView, RESOURCE_COLORS, MODE_COLORS, modeName, fmt } from "./map.js";
 import { DESIGNERS, planBlueprints, placementPlan, toBlueprint, writeBlueprintFiles, blueprintName, zip } from "./blueprint.js";
-import { drawPlacement, drawModule } from "./bpview.js";
+import { drawPlacement, drawModule, drawStation } from "./bpview.js";
+import { planWorldMining, stationVariants, WORLD_CENTRE } from "./worldmine.js";
+import { buildStation } from "./blueprint.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
 import { setImages, icon, installFallback, mapImage, buildingId } from "./icons.js";
@@ -47,7 +49,10 @@ const state = {
   hintSeen: false,
   factoryName: "HQ",
   designer: "mk3",
+  planMode: "factory",
+  world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null },
 };
+let worldPlan = null;
 
 /* ---------- persistence ---------- */
 function save() {
@@ -95,7 +100,7 @@ async function boot() {
       fetch("data/images.json").then((r) => r.json()).catch(() => ({ images: {} })),
       fetch("data/world-nodes.json").then((r) => r.json()).catch(() => []),
     ]);
-    fetch("data/blueprint-templates.json").then((r) => r.json()).then((t) => { T = t; if (plan) { computeBlueprints(); renderPlatform(); updateMap(); } }).catch(() => {});
+    fetch("data/blueprint-templates.json").then((r) => r.json()).then((t) => { T = t; if (plan) { computeBlueprints(); renderPlatform(); updateMap(); } if (worldPlan) { worldBp = null; renderWorld(); } }).catch(() => {});
     data = d;
     worldNodes = wn;
     setImages(im, data);
@@ -159,7 +164,21 @@ function bindInputs() {
   $("#max-clock").addEventListener("change", (e) => { state.maxClock = +e.target.value; save(); });
   for (const t of ["truck", "train", "drone"]) $(`#tech-${t}`).addEventListener("change", (e) => { state.tech[t] = e.target.checked; save(); });
   $("#alt-filter").addEventListener("input", renderAltList);
-  $("#design").addEventListener("click", () => design({ frame: true }));
+  $("#design").addEventListener("click", () => (state.planMode === "world" ? planWorld() : design({ frame: true })));
+  $$('input[name="planmode"]').forEach((r) => r.addEventListener("change", () => setPlanMode(r.value)));
+  $("#vehicles-only").addEventListener("change", (e) => { state.tech.vehiclesOnly = e.target.checked; save(); });
+  for (const m of ["train", "drone"]) $(`#w-${m}`).addEventListener("change", (e) => {
+    state.world[m] = e.target.checked;
+    if (!state.world.train && !state.world.drone) { state.world[m === "train" ? "drone" : "train"] = true; $(`#w-${m === "train" ? "drone" : "train"}`).checked = true; }
+    save();
+  });
+  $$('input[name="hubmode"]').forEach((r) => r.addEventListener("change", () => {
+    state.world.hubMode = r.value;
+    syncHubHint();
+    if (r.value === "custom") setTool("site");
+    save();
+  }));
+  $("#hub-name").addEventListener("change", (e) => { state.world.hubName = e.target.value.trim() || "HUB"; save(); if (worldPlan) planWorld(); });
 
   $$(".maptools [data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool)));
   $("#zoom-in").addEventListener("click", () => map.zoom(1.4));
@@ -251,6 +270,170 @@ function syncInputs() {
   $("#max-clock").value = state.maxClock;
   $("#only-used").checked = state.onlyUsed;
   for (const t of ["truck", "train", "drone"]) $(`#tech-${t}`).checked = state.tech[t];
+  $("#vehicles-only").checked = !!state.tech.vehiclesOnly;
+  $(`input[name="planmode"][value="${state.planMode}"]`).checked = true;
+  $("#w-train").checked = state.world.train;
+  $("#w-drone").checked = state.world.drone;
+  $(`input[name="hubmode"][value="${state.world.hubMode}"]`).checked = true;
+  $("#hub-name").value = state.world.hubName;
+  syncHubHint();
+  setPlanMode(state.planMode, true);
+}
+
+function syncHubHint() {
+  const t = { best: "The point with the shortest total haul for everything.", middle: "The middle of the map.", custom: state.world.hub ? `At x ${state.world.hub.x}, y ${state.world.hub.y}. Use Place hub on the map to move it.` : "Choose Place hub on the map and click where you want it." };
+  $("#hub-hint").textContent = t[state.world.hubMode];
+}
+
+/* ---------- planner mode: factory or world mining ---------- */
+function setPlanMode(mode, quiet = false) {
+  state.planMode = mode;
+  const world = mode === "world";
+  document.body.classList.toggle("world", world);
+  $("#world-inputs").hidden = !world;
+  $("#factory-inputs").hidden = world;
+  $("#design").textContent = world ? "Plan world mining" : "Design my factory";
+  $('[data-tool="site"]').textContent = world ? "Place hub" : "Place factory";
+  const show = world ? ["world", "nodes"] : ["summary", "flow", "steps", "transport", "platform", "ai", "nodes"];
+  $$(".subtabs button").forEach((b) => { b.hidden = !show.includes(b.dataset.sub); });
+  $("#design-card").hidden = true;
+  if (!quiet) save();
+  showSub(world ? "world" : "summary");
+  updateMap();
+}
+
+function hubPoint() {
+  if (state.world.hubMode === "middle") return WORLD_CENTRE;
+  if (state.world.hubMode === "custom") return state.world.hub;
+  return null;
+}
+
+function planWorld() {
+  if (state.world.hubMode === "custom" && !state.world.hub) {
+    showSub("world");
+    $("#sub-world").innerHTML = '<p class="warn">Place the hub first: choose Place hub on the map and click where you want it.</p>';
+    setTool("site");
+    return;
+  }
+  state.hintSeen = true;
+  $("#first-hint").hidden = true;
+  worldPlan = planWorldMining(data, plannableNodes(), {
+    modes: { train: state.world.train, drone: state.world.drone },
+    hub: hubPoint(),
+    minerTier: state.minerTier,
+    maxClock: state.maxClock,
+    hubName: state.world.hubName,
+  });
+  worldBp = null;
+  renderWorld();
+  showSub("world");
+  updateMap();
+  map.frame([worldPlan.hub, ...worldPlan.outposts], 40);
+  map.onReveal = null;
+  map.playReveal(3200);
+}
+
+let worldBp = null; // station variants with built blueprints
+function worldVariants() {
+  if (!worldBp && T && worldPlan) {
+    worldBp = stationVariants(worldPlan).map((v) => ({ ...v, st: buildStation(T, v.platforms) }));
+    // make every file name unique
+    const seen = new Map();
+    for (const v of worldBp) {
+      const base = stationName(v);
+      const n = (seen.get(base) || 0) + 1;
+      seen.set(base, n);
+      v.fileName = n > 1 ? `${base} v${n}` : base;
+    }
+  }
+  return worldBp || [];
+}
+
+function stationName(v) {
+  if (v.fileName) return v.fileName;
+  // One character per platform in order: belt Mk for freight, L for fluid.
+  const seq = v.platforms.map((p) => (p.fluid ? "L" : beltMarkOf(p.rate))).join("");
+  return blueprintName(state.world.hubName, `${v.load ? "Load" : "Unload"} ${seq}`, 0, 1);
+}
+function beltMarkOf(rate) { return rate <= 60 ? 1 : rate <= 120 ? 2 : rate <= 270 ? 3 : rate <= 480 ? 4 : rate <= 780 ? 5 : 6; }
+
+function renderWorld() {
+  const w = worldPlan;
+  const el = $("#sub-world");
+  if (!w) { el.innerHTML = '<p class="empty">Press <strong>Plan world mining</strong>.</p>'; return; }
+  const c = w.counts;
+  const res = Object.entries(w.resources).sort(([, a], [, b]) => b - a);
+  const maxR = Math.max(...res.map(([, v]) => v));
+  const variants = worldVariants();
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><b>${c.nodes}</b><small>nodes mined</small></div>
+      <div class="kpi"><b>${c.outposts}</b><small>outposts</small></div>
+      <div class="kpi"><b>${(w.network.doubleTrack / 1000).toFixed(1)} km</b><small>railway (double track)</small></div>
+      <div class="kpi"><b>${c.trains}</b><small>trains (${c.locomotives} locomotives)</small></div>
+      <div class="kpi"><b>${c.freightCars + c.fluidCars}</b><small>freight cars (${c.fluidCars} for fluids)</small></div>
+      <div class="kpi"><b>${c.drones}</b><small>drones (${c.dronePorts} ports)</small></div>
+    </div>
+    <h3>Arriving at ${esc(w.hubName)}</h3>
+    ${res.map(([r, v]) => `<div class="res-row">${icon(r, 28)}<span>${esc(itemName(data, r))}</span><span class="num">${fmt(v)}<small>${data.items[r].liquid ? "m³" : ""}/min</small></span><span class="bar"><i style="width:${(v / maxR) * 100}%"></i></span></div>`).join("")}
+    <h3>What to build</h3>
+    <table class="wtable"><tbody>
+      <tr><td>Train stations</td><td class="num">${c.trainStations} (${c.hubStations} at ${esc(w.hubName)})</td></tr>
+      <tr><td>Freight platforms</td><td class="num">${c.platforms - c.fluidPlatforms}</td></tr>
+      <tr><td>Fluid freight platforms</td><td class="num">${c.fluidPlatforms}</td></tr>
+      <tr><td>Railway, double track</td><td class="num">${fmt(w.network.doubleTrack)} m</td></tr>
+      <tr><td>Electric locomotives</td><td class="num">${c.locomotives}</td></tr>
+      <tr><td>Freight cars</td><td class="num">${c.freightCars + c.fluidCars}</td></tr>
+      <tr><td>Drone ports</td><td class="num">${c.dronePorts}</td></tr>
+      <tr><td>Drones</td><td class="num">${c.drones}</td></tr>
+      <tr><td>Miners and extractors</td><td class="num">${c.nodes}</td></tr>
+    </tbody></table>
+    <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route, laid as double track so trains pass both ways). Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns.</p>
+    <h3>Station blueprints</h3>
+    ${T ? (variants.length ? `<p class="hint-text" style="margin-top:0">${variants.length} different station layouts cover all ${c.trainStations} stations. Each has the Train Station, its platforms (set to Load or Unload) with their track, and an Industrial Storage Container belted to every freight platform.</p>
+      <p><button class="btn accent small" id="w-bp-all">Download all ${variants.length} station blueprints</button></p>
+      <p class="copy-msg" id="bp-msg" role="status"></p>
+      ${variants.slice(0, 12).map((v, i) => `<figure class="stfig"><canvas class="stprev" data-v="${i}"></canvas><figcaption><b>${esc(stationName(v))}</b><br>${v.platforms.length} platforms, ${Math.ceil(v.st.size.x / 100)}×${Math.ceil(v.st.size.y / 100)} m${v.st.oversized ? " (bigger than any designer)" : ""}. Use for: ${v.uses.slice(0, 4).map((u) => esc(u.name)).join(", ")}${v.uses.length > 4 ? ` and ${v.uses.length - 4} more` : ""}.</figcaption></figure>`).join("")}
+      ${variants.length > 12 ? `<p class="fine">${variants.length - 12} more layouts are in the download.</p>` : ""}` : "<p class=\"empty\">No train stations: drones only.</p>") : '<p class="warn">Blueprint data could not be loaded.</p>'}
+    <h3>Outposts (${w.outposts.length})</h3>
+    ${w.outposts.map((o) => `<details class="outpost ${o.mode}"><summary>${Object.keys(o.items).map((i) => icon(i, 20)).join("")}<b>${o.id}</b> ${esc(o.label)}<small>${o.mode === "train" ? `Train, ${(o.railPath / 1000).toFixed(1)} km` : `Drone, ${(o.direct / 1000).toFixed(1)} km`}</small></summary>
+      <p>${esc(o.reason)} ${Object.entries(o.items).map(([i, v]) => `${fmt(v)}${data.items[i].liquid ? " m³" : ""}/min ${esc(itemName(data, i))}`).join(", ")} from ${o.extraction.length} node${o.extraction.length > 1 ? "s" : ""}.</p>
+      ${o.mode === "train"
+        ? `<p>Station "${esc(o.names.load)}" with ${o.platforms.length} platform${o.platforms.length > 1 ? "s" : ""} (${o.platforms.map((p) => `${shortName2(p.res)}${p.fluid ? " fluid" : ""}`).join(", ")}). At ${esc(w.hubName)}: "${esc(o.names.unload)}". ${o.trains} train${o.trains > 1 ? "s" : ""} named "${esc(o.names.train)}", each locomotive + ${o.platforms.length} cars + locomotive; round trip about ${Math.round(o.trip)} s.</p>`
+        : `<p>${o.drones} drone${o.drones > 1 ? "s" : ""}: port "${esc(o.names.load)} n" here and "${esc(o.names.unload)} n" at ${esc(w.hubName)}; round trip about ${Math.round(o.trip)} s${o.packaged ? "; fluids travel packaged" : ""}. Feed Batteries into the outpost ports.</p>`}
+    </details>`).join("")}`;
+  $("#w-bp-all")?.addEventListener("click", (e) => downloadStations(e.target));
+  if (!$("#sub-world").hidden) drawWorldCanvases();
+}
+function shortName2(r) { return itemName(data, r).replace(/ Ore$/, ""); }
+function drawWorldCanvases() {
+  const v = worldVariants();
+  $$(".stprev").forEach((c) => drawStation(c, v[+c.dataset.v].st));
+}
+async function downloadStations(btn, list = null, zipName = null) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Building…";
+  try {
+    const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+    const items = list || worldVariants().map((v) => ({ name: stationName(v), st: v.st, desc: `Satismapdesign station: ${v.load ? "loading" : "unloading"}, ${v.platforms.length} platforms. Use for ${v.uses.map((u) => u.name).join(", ")}. Name the station in game; connect power and the track ends.` }));
+    const files = [];
+    for (const it of items) {
+      const out = writeBlueprintFiles(Parser, toBlueprint(T, it.st, it.name, it.desc));
+      files.push({ name: `${it.name}.sbp`, data: out.sbp }, { name: `${it.name}.sbpcfg`, data: out.sbpcfg });
+    }
+    const blob = new Blob([zip(files)], { type: "application/zip" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = zipName || `${state.world.hubName} station blueprints.zip`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = "Downloaded";
+  } catch (err) {
+    btn.textContent = "Failed";
+    const m = $("#bp-msg"); if (m) m.textContent = `Could not build the blueprints: ${err.message}`;
+  } finally {
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1600);
+  }
 }
 
 function showView(v) {
@@ -262,6 +445,7 @@ function showSub(s) {
   $$(".subtabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.sub === s));
   $$(".sub").forEach((d) => { d.hidden = d.id !== `sub-${s}`; });
   if (s === "platform" && lg) drawBpCanvases();
+  if (s === "world" && worldPlan) drawWorldCanvases();
 }
 function showItem(id) {
   state.item = id;
@@ -663,12 +847,19 @@ async function blueprintFiles(list) {
   return files;
 }
 
-async function downloadBlueprints(list, zipName, btn) {
+async function downloadBlueprints(list, zipName, btn, stations = []) {
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Building…";
   try {
     const files = await blueprintFiles(list);
+    if (stations.length) {
+      const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+      for (const it of stations) {
+        const out = writeBlueprintFiles(Parser, toBlueprint(T, it.st, it.name, it.desc));
+        files.push({ name: `${it.name}.sbp`, data: out.sbp }, { name: `${it.name}.sbpcfg`, data: out.sbpcfg });
+      }
+    }
     const blob = new Blob([zip(files)], { type: "application/zip" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -723,6 +914,7 @@ function renderPlatform() {
             <figcaption><b>${esc(bpName(b, v))}</b><br>${Math.ceil(v.mod.size.x / 100)}×${Math.ceil(v.mod.size.y / 100)} m, ${v.mod.counts.Build_ConveyorAttachmentSplitter_C || 0} splitters, ${v.mod.counts.Build_ConveyorAttachmentMerger_C || 0} mergers, ${Object.entries(v.mod.counts).filter(([k]) => k.startsWith("Build_ConveyorBelt")).reduce((s, [, n]) => s + n, 0)} belts, ${v.mod.counts.Build_PowerPoleMk2_C || 0} poles. Place ${v.times}×.</figcaption></figure>`).join("")}</div>`
           : `<p class="hint-text" style="margin:2px 0 0">${esc(b.reason)}</p>`}
       </section>`).join("")}
+    ${trainStationsHtml()}
     <h3>Use them in game</h3>
     <ol class="build-steps">
       <li>Unzip the download into <code>%LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames\\blueprints\\&lt;your session name&gt;\\</code> (on Steam Deck or Linux, the same path inside the game's Proton prefix).</li>
@@ -733,12 +925,16 @@ function renderPlatform() {
     </ol>
     <p class="fine">Blueprints are written in the game's 1.0 format, which later versions also load. They contain machines with recipes and clock speeds set, splitters, mergers, belts, Power Pole Mk.2s and power lines; no foundations, so they snap onto your floor. Generated files are not checked in game by this site: if one fails to load, please report it.</p>`;
   $("#designer").addEventListener("change", (e) => { state.designer = e.target.value; save(); computeBlueprints(); renderPlatform(); updateMap(); });
-  $("#bp-all").addEventListener("click", (e) => downloadBlueprints(ok.flatMap((b) => b.variants.map((v) => [b, v])), `${state.factoryName || "HQ"} blueprints.zip`, e.target));
+  $("#bp-all").addEventListener("click", (e) => downloadBlueprints(ok.flatMap((b) => b.variants.map((v) => [b, v])), `${state.factoryName || "HQ"} blueprints.zip`, e.target, factoryStations()));
   el.querySelectorAll("[data-bp]").forEach((btn) => btn.addEventListener("click", () => {
     const b = bps[+btn.dataset.bp];
     downloadBlueprints(b.variants.map((v) => [b, v]), `${state.factoryName || "HQ"} ${b.step.name} blueprints.zip`, btn);
   }));
   el.querySelectorAll("[data-floor]").forEach((b) => b.addEventListener("click", () => { floor = +b.dataset.floor; renderPlatform(); }));
+  el.querySelectorAll("[data-st-route]").forEach((btn) => btn.addEventListener("click", () => {
+    const list = factoryStations().filter((x) => x.route === btn.dataset.stRoute);
+    downloadStations(btn, list, `${state.factoryName || "HQ"} ${btn.dataset.stRoute} station blueprints.zip`);
+  }));
   el.querySelectorAll(".bprow").forEach((sec) => {
     sec.addEventListener("mouseenter", () => { bpHighlight = sec.dataset.recipe; drawPlacement($("#placement"), data, placement, floor, bpHighlight); });
     sec.addEventListener("mouseleave", () => { bpHighlight = null; drawPlacement($("#placement"), data, placement, floor); });
@@ -746,8 +942,42 @@ function renderPlatform() {
   if (!$("#sub-platform").hidden) drawBpCanvases();
 }
 
+/** Station blueprints for every train route of the factory plan. */
+let stationCache = null;
+function factoryStations() {
+  if (!T || !guide) return [];
+  const key = JSON.stringify(guide.routes.filter((r) => r.mode === "train").map((r) => [r.id, r.platforms?.map((p) => [p.fluid, Math.round(p.rate)])]));
+  if (stationCache?.key === key) return stationCache.list;
+  const list = [];
+  for (const r of guide.routes.filter((x) => x.mode === "train" && x.platforms)) {
+    const names = r.names.filter((n) => n.kind === "Train Station").map((n) => n.name);
+    for (const load of [true, false]) {
+      const st = buildStation(T, r.platforms.map((p) => ({ fluid: p.fluid, load, rate: p.rate })));
+      const name = blueprintName("", names[load ? 0 : 1] || `${r.id} ${load ? "Load" : "Unload"}`, 0, 1);
+      list.push({ route: r.id, load, st, name, desc: `Satismapdesign station "${names[load ? 0 : 1]}": ${r.platforms.length} platform(s), set to ${load ? "Load" : "Unload"}. Name the station in game; connect power and the track ends.` });
+    }
+  }
+  stationCache = { key, list };
+  return list;
+}
+
+function trainStationsHtml() {
+  const list = factoryStations();
+  if (!list.length) return "";
+  const routes = [...new Set(list.map((x) => x.route))];
+  return `<h3>Train stations</h3>
+    <p class="hint-text" style="margin-top:0">Every train route gets two station blueprints: Train Station, freight platforms (set to Load at the outpost, Unload at ${esc(state.factoryName || "HQ")}) with their track, and an Industrial Storage Container belted to each freight platform. Drone ports and truck stations aren't blueprinted: place them by hand.</p>
+    ${routes.map((id) => {
+      const two = list.filter((x) => x.route === id);
+      return `<section class="bprow"><header>${icon("bld:Train Station", 30)}<div><b>Outpost ${id}</b><small>${two[0].st.platforms} platform${two[0].st.platforms > 1 ? "s" : ""} at each end</small></div><button class="btn small" data-st-route="${id}">Download</button></header>
+        <div class="bpvariants">${two.map((x, i) => `<figure><canvas class="stprev2" data-route="${id}" data-i="${i}"></canvas><figcaption><b>${esc(x.name)}</b><br>${Math.ceil(x.st.size.x / 100)}×${Math.ceil(x.st.size.y / 100)} m${x.st.oversized ? ", bigger than any designer" : ""}${x.st.notes.length ? `. ${esc(x.st.notes.join(" "))}` : ""}</figcaption></figure>`).join("")}</div></section>`;
+    }).join("")}`;
+}
+
 function drawBpCanvases() {
   if (!bp) return;
+  const sl = factoryStations();
+  $$(".stprev2").forEach((c) => { const x = sl.filter((y) => y.route === c.dataset.route)[+c.dataset.i]; if (x) drawStation(c, x.st); });
   drawPlacement($("#placement"), data, bp.placement, floor, bpHighlight);
   $$(".bpprev").forEach((c) => drawModule(c, data, bp.bps[+c.dataset.row].variants[+c.dataset.var].mod));
 }
@@ -826,6 +1056,16 @@ function onMapClick(w, node, siteHit) {
     save(); renderNodesTab(); updateMap();
     return;
   }
+  if (map.tool === "site" && state.planMode === "world") {
+    state.world.hub = { x: Math.round(w.x), y: Math.round(w.y) };
+    state.world.hubMode = "custom";
+    $('input[name="hubmode"][value="custom"]').checked = true;
+    syncHubHint();
+    save();
+    setTool("select");
+    planWorld();
+    return;
+  }
   if (map.tool === "site") {
     state.site = { x: Math.round(w.x), y: Math.round(w.y) };
     state.autoSite = false;
@@ -872,7 +1112,9 @@ function fillTip(tip, node) {
 function updateMap() {
   tipNode = null;
   map.nodes = allNodes();
-  map.used = new Map((lg?.extraction || []).map((e) => [e.node.id, e]));
+  const worldOn = state.planMode === "world" && worldPlan;
+  map.world = worldOn ? worldPlan : null;
+  map.used = new Map(((worldOn ? worldPlan.extraction : lg?.extraction) || []).map((e) => [e.node.id, e]));
   map.excluded = new Set(state.excluded);
   map.hidden = new Set(state.hidden);
   map.onlyUsed = state.onlyUsed;

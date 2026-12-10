@@ -101,3 +101,15 @@ test("a large late-game plan on the real map has no shortages and runs fast", ()
   assert.ok(Date.now() - t < 5000, `took ${Date.now() - t} ms`);
   assert.deepEqual(lg.shortages, {});
 });
+
+test("vehicles only: no long belts or pipes, fluids by train or packaged", () => {
+  const only = { truck: true, train: true, drone: true, vehiclesOnly: true };
+  for (const [d, items] of [[400, { Desc_OreIron_C: 480 }], [700, { Desc_LiquidOil_C: 300 }], [2000, { Desc_Computer_C: 5 }], [1500, { Desc_OreCopper_C: 1200 }]]) {
+    const best = transportOptions(data, d, items, only)[0];
+    assert.ok(["train", "truck", "drone"].includes(best.mode), `${d} m: ${best.mode}`);
+  }
+  assert.equal(transportOptions(data, 700, { Desc_LiquidOil_C: 300 }, only)[0].mode, "train");
+  const noTrain = transportOptions(data, 1500, { Desc_LiquidOil_C: 120 }, { truck: true, train: false, drone: true, vehiclesOnly: true })[0];
+  assert.ok(["truck", "drone"].includes(noTrain.mode));
+  assert.match(noTrain.detail, /Packager/);
+});
