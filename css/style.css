@@ -672,3 +672,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .kitnotes li { margin: 6px 0; max-width: 80ch; }
 .powerplan { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid rgba(255,225,74,.35); border-radius: 8px; background: rgba(255,225,74,.05); }
 .powerplan label.inline { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
+.dropzone { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; text-align: center; padding: 22px 16px; margin: 12px 0; border: 2px dashed rgba(255,181,71,.45); border-radius: 10px; cursor: pointer; background: rgba(255,181,71,.04); }
+.dropzone.over { background: rgba(255,181,71,.14); border-color: #ffb547; }
+.dropzone span { font-size: 12.5px; color: var(--muted, #9aa6b2); }
+.bpvwrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.bpvpic .kitpic.tall { height: 420px; }
+@media (max-width: 760px) { .bpvwrap { grid-template-columns: 1fr; } .bpvpic .kitpic.tall { height: 300px; } }

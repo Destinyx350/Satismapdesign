@@ -23,6 +23,11 @@ const COL = {
   fluidmodule: ["#7fb8d8", "#5f97b6", "#4b7c97"],
   container: ["#f2b33d", "#cc9431", "#a97a28"],
   tank: ["#cfe3ee", "#9fb9c7", "#86a0ae"],
+  machine: ["#e8913a", "#c2742a", "#a26022"],     // blueprint viewer: buildings by kind
+  extractor: ["#b78a5b", "#977048", "#7d5c3a"],
+  power: ["#ffe14a", "#d6bb2f", "#b39c22"],
+  logistic: ["#5b8fd8", "#4874b4", "#3a5f94"],
+  wall: ["#cfd6dc", "#a9b1b8", "#8f979e"],
   gantry: "#3d6fae",
   beam: "#e8892e",
   belt: "#2b2f33",
@@ -67,6 +72,7 @@ export function drawIso(canvas, lay, opts = {}) {
     if (p.k === "light" || p.k === "pole") pts.push([m(p.x), m(p.y), m(p.z) + 10]);
     if (p.k === "block") for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pts.push([m(p.x + (dx * p.len) / 2), m(p.y + (dy * p.wid) / 2), m(p.z + p.h / 2)]);
     if (p.k === "gantry") pts.push([m(p.x), m(p.y + p.span[1]), m(p.z + p.h)]);
+    if (p.pts && ["belt", "pipe", "track", "tube"].includes(p.k)) for (const q of p.pts) pts.push(q.map(m));
   }
   const proj = pts.map((q) => iso(...q));
   const xs = proj.map((q) => q[0]), ys = proj.map((q) => q[1]);
@@ -278,7 +284,7 @@ export function drawTop(canvas, lay, opts = {}) {
   }
   for (const p of lay.prims.filter((q) => q.k === "tank")) { ctx.fillStyle = COL.tank[0]; ctx.strokeStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), (p.r / 100) * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   for (const p of lay.prims.filter((q) => q.k === "belt" || q.k === "pipe")) {
-    ctx.beginPath(); ctx.moveTo(X(p.pts[0][0]), Y(p.pts[0][1])); ctx.lineTo(X(p.pts[1][0]), Y(p.pts[1][1]));
+    ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))));
     ctx.strokeStyle = p.k === "belt" ? COL.beltEdge : COL.pipe; ctx.lineWidth = Math.max(2, k * 0.9); ctx.stroke();
   }
   for (const t of lay.prims.filter((p) => p.k === "tube")) {

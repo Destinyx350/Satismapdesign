@@ -13,6 +13,7 @@ import { renderFlow } from "./flow.js";
 import { unlocksFromSchematics } from "./savefile.js";
 import { decodeTerrain, elevationGrid, routePath, nearestWater } from "./terrain.js";
 import { planPower, POWER_TYPES } from "./power.js";
+import { viewBlueprint, readBlueprint } from "./bpviewer.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL, trainLength } from "./rail.js";
 import { kitPieces, layoutPiece, buildPiece, designerFor, pieceFileName, KIT_DEFAULTS } from "./railkit.js";
@@ -691,6 +692,7 @@ function showView(v) {
   $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.view === v));
   $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
   if (v === "railkit") renderRailKit();
+  if (v === "viewer") renderViewer();
   if (v === "planner") map.resize();
 }
 /* ---------- phone layout: one screen at a time ---------- */
@@ -825,6 +827,7 @@ function renderRailKit() {
   $$("[data-kitview]").forEach((b) => b.addEventListener("click", () => { kitView[b.dataset.piece] = b.dataset.kitview; drawKitCards(); $$(`[data-piece="${b.dataset.piece}"][data-kitview]`).forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
   $$("[data-kitdl]").forEach((b) => b.addEventListener("click", () => downloadKit([pieces.find((p) => p.id === b.dataset.kitdl)], b)));
   $("#kit-all").addEventListener("click", (e) => downloadKit(pieces, e.target));
+  $$("[data-kitopen]").forEach((b) => b.addEventListener("click", () => openKitInViewer(pieces.find((p) => p.id === b.dataset.kitopen))));
   requestAnimationFrame(drawKitCards);
 }
 
@@ -868,7 +871,7 @@ function kitCard(p) {
       <small>${Math.round((e.maxX - e.minX) / 100)} × ${Math.round((e.maxY - e.minY) / 100)} m · ${p.shape === "curve" ? `radius ${p.radius / 100} m · ` : ""}${d ? DESIGNERS[d].name.replace("Blueprint Designer ", "Designer ") : station ? "bigger than a designer: place it straight from the blueprint list" : "too big for a designer"}</small>
       ${station ? `<small>${p.fluid ? (p.load ? "Pipe your fluid into the buffers, and each buffer to its platform (by hand); the platforms fill the train." : "The platforms empty the train; pipe each platform to its buffer (by hand) and on to your factory.") : p.load ? "Belt your items into the containers; the platforms fill the train." : "The platforms empty the train into the containers; belt the items out."} Trains up to ${p.platforms} freight car${p.platforms > 1 ? "s" : ""} with one locomotive.</small>` : ""}
       <div class="kitparts">${parts.map(([, ic, q, label]) => `<span title="${esc(label)}">${icon(ic, 20)}${q}</span>`).join("")}</div>
-      <button class="btn small" data-kitdl="${p.id}">Download blueprint</button>
+      <button class="btn small" data-kitdl="${p.id}">Download blueprint</button> <button class="btn small ghost" data-kitopen="${p.id}">View</button>
     </figcaption>
   </figure>`;
 }
@@ -1037,6 +1040,99 @@ function powerHtml() {
 function bindPower() {
   $$('[data-power="type"]').forEach((sel) => sel.addEventListener("change", (e) => { state.power = { ...state.power, type: e.target.value }; save(); design(); }));
   $$('[data-power="show"]').forEach((b) => b.addEventListener("click", () => { if (pw?.ok) { if (isPhone()) setPane("map"); map.frame([pw.site, lg.site, ...pw.extraction.map((x) => x.node)], 80); } }));
+}
+
+
+/* ---------- blueprint viewer ---------- */
+const viewer = { list: [], at: 0, mode: "iso", msg: "" };
+
+/** A plain .sbpcfg for a blueprint dropped without one. */
+async function plainConfig(Parser) {
+  const mod = { objects: [], buildRecipes: [], costs: [], designer: "mk1" };
+  return writeBlueprintFiles(Parser, toBlueprint(T, mod, "viewer", "")).sbpcfg;
+}
+
+async function openBlueprintFiles(files) {
+  const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+  const by = new Map();
+  for (const f of files) {
+    const m = f.name.match(/^(.*)\.(sbp|sbpcfg)$/i);
+    if (!m) continue;
+    const e = by.get(m[1]) || {};
+    e[m[2].toLowerCase()] = f;
+    by.set(m[1], e);
+  }
+  if (!by.size) { viewer.msg = "Choose .sbp files (and their .sbpcfg files) from your blueprints folder."; renderViewer(); return; }
+  let added = 0;
+  const errors = [];
+  for (const [name, e] of by) {
+    if (!e.sbp) { errors.push(`${name}: the .sbp file is missing`); continue; }
+    try {
+      const sbp = await e.sbp.arrayBuffer();
+      const cfg = e.sbpcfg ? await e.sbpcfg.arrayBuffer() : null;
+      const fallback = !cfg && T ? (await plainConfig(Parser)).buffer : null;
+      const bp = readBlueprint(Parser, name, sbp, cfg, fallback);
+      viewer.list.push({ name, v: viewBlueprint(bp, data), noCfg: !cfg });
+      added++;
+    } catch (err) { errors.push(`${name}: ${err.message || "could not be read"}`); }
+  }
+  viewer.at = Math.max(0, viewer.list.length - 1);
+  viewer.msg = errors.length ? `Could not open ${errors.join("; ")}.` : added ? "" : viewer.msg;
+  renderViewer();
+}
+
+/** Show one of our own pieces in the viewer (built in memory, then read back like a file). */
+async function openKitInViewer(def) {
+  if (!T) return;
+  const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+  const name = pieceFileName(def, kitOpts);
+  const out = writeBlueprintFiles(Parser, toBlueprint(T, buildPiece(T, layoutPiece(def, kitOpts)), name, def.name));
+  const bp = readBlueprint(Parser, name, out.sbp.buffer, out.sbpcfg.buffer);
+  viewer.list.push({ name, v: viewBlueprint(bp, data) });
+  viewer.at = viewer.list.length - 1;
+  showView("viewer");
+}
+
+function renderViewer() {
+  const el = $("#bpview");
+  const cur = viewer.list[viewer.at];
+  const v = cur?.v;
+  const fits = v ? Object.entries(DESIGNERS).find(([, d]) => v.size.x <= d.size / 100 + 0.01 && v.size.y <= d.size / 100 + 0.01) : null;
+  const dimM = v?.designer ? `${v.designer.x * 8} × ${v.designer.y * 8} m` : "";
+  el.innerHTML = `
+    <h1>Blueprint viewer</h1>
+    <p class="lede">Open any Satisfactory blueprint, ours or someone else's, and see it before you build it: a 3D picture and a top view, its size, every building in it, what it costs and the power it draws. Nothing is uploaded; the files are read in your browser.</p>
+    <label class="dropzone" id="bp-drop"><input type="file" id="bp-file" accept=".sbp,.sbpcfg" multiple hidden>
+      <b>Drop .sbp and .sbpcfg files here</b><span>or click to choose them. On Windows they are in %LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames\\blueprints\\(session name).</span></label>
+    <p class="copy-msg" role="status">${esc(viewer.msg)}</p>
+    ${viewer.list.length > 1 ? `<div class="kitopts">${viewer.list.map((x, i) => `<button class="tool" data-bpat="${i}" aria-pressed="${i === viewer.at}">${esc(x.name)}</button>`).join("")}</div>` : ""}
+    ${v ? `<div class="bpvwrap">
+      <figure class="kitcard bpvpic">
+        <canvas class="kitpic tall" id="bpv-canvas" height="420" aria-label="${esc(cur.name)}"></canvas>
+        <div class="kitviews" role="group" aria-label="Picture">${[["iso", "3D"], ["top", "Top"]].map(([k, l]) => `<button class="tool" data-bpmode="${k}" aria-pressed="${viewer.mode === k}">${l}</button>`).join("")}</div>
+      </figure>
+      <div class="bpvinfo">
+        <h2>${esc(cur.name)}</h2>
+        ${v.description ? `<p>${esc(v.description)}</p>` : ""}
+        ${cur.noCfg ? '<p class="hint-text">Opened without its .sbpcfg: the description and icon are missing.</p>' : ""}
+        ${statRow([
+          ["Size", `${fmt(v.size.x)} × ${fmt(v.size.y)} m, ${fmt(v.size.z)} m tall`],
+          ["Designer", `${dimM ? `saved for ${dimM}` : "unknown"}; ${fits ? `fits the ${esc(DESIGNERS[fits[0]].name)}` : "bigger than any designer"}`],
+          ["Buildings", `${v.entities} pieces, ${v.counts.length} kinds`],
+          ["Power", v.power ? `about ${fmt(v.power)} MW when everything runs at 100%` : "draws no power"],
+        ])}
+        <p class="plabel">In it</p>
+        <div class="pitems">${v.counts.map((c) => `<span class="ioi">${icon(iconUrl(c.desc) ? c.desc : buildingId(c.name), 22)} <b>${c.n}×</b> ${esc(c.name)}</span>`).join("")}</div>
+        ${v.costs.length ? `<p class="plabel">Cost to build</p><div class="pitems">${v.costs.map((c) => `<span class="ioi">${icon(c.id, 22)} <b>${fmt(c.n)}</b> ${esc(itemName(data, c.id))}</span>`).join("")}</div>` : ""}
+      </div></div>` : `<p class="empty">No blueprint open yet. You can also open any Rail kit piece here with its <b>View</b> button.</p>`}`;
+  const input = $("#bp-file"), drop = $("#bp-drop");
+  input.addEventListener("change", () => openBlueprintFiles([...input.files]));
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); openBlueprintFiles([...e.dataTransfer.files]); });
+  $$("[data-bpat]").forEach((b) => b.addEventListener("click", () => { viewer.at = +b.dataset.bpat; renderViewer(); }));
+  $$("[data-bpmode]").forEach((b) => b.addEventListener("click", () => { viewer.mode = b.dataset.bpmode; renderViewer(); }));
+  if (v) requestAnimationFrame(() => { const c = $("#bpv-canvas"); if (viewer.mode === "top") drawTop(c, v); else drawIso(c, v, { cutaway: true }); });
 }
 
 /* ---------- several factories ---------- */
