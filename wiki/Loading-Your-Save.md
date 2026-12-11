@@ -9,6 +9,19 @@ Load a Satisfactory save and Satismapdesign plans around your real world instead
 - **Shows your world on the map.** Your factories as purple outlined areas (click one for its machines and what it makes), your railways, your named train stations, and, once you zoom in, every machine, extractor, generator and storage. Search finds your factories and stations by name.
 - **Plans beside you.** In a factory's card, **Build my next factory beside it** places the next design right next to it.
 
+## Progress: how much is built
+
+With a save loaded, the **Summary** shows **Progress in your save** for the factory you're designing:
+
+- **Machines**: for each recipe row, how many machines in your save run that recipe on the factory's site.
+- **Nodes mined**: the plan's nodes you already mine (turn off *Skip the nodes I already mine* so the plan picks them).
+- **Train stations**: the plan's station names found in your save (case and spaces don't matter).
+- **Power plant**: generators of the plan's kind near the plant's site.
+
+To track a factory you have already started, click it on the map (your save's factories are purple) and choose **Plan on this site (track progress)**, then add what it makes. The World tab shows the same for world mining: nodes mined and both stations per outpost. Load a newer save any time to update it.
+
+The **Next game stage** panel also reads your save: see [[Game Stages]].
+
 ## How to load it
 
 1. In the left panel, under **Your save**, press **Load my save (.sav)**.

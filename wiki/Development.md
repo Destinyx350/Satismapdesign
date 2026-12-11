@@ -48,6 +48,10 @@ Node 20 or newer, no dependencies. The suites cover:
 | `js/railview.js` | Draws tracks, junctions, stations, signals and trains |
 | `js/terrain.js` | Routes over the ground: A* on the terrain grid, height estimate |
 | `js/railkit.js` | Rail kit: corridor pieces laid out once, built as blueprints |
+| `js/power.js` | Power plant: generators, fuel chain, water, site and power line |
+| `js/bpviewer.js` | Blueprint viewer: .sbp objects into pictures, parts and cost |
+| `js/progress.js` | How much of a plan is built in the player's save |
+| `js/stages.js` | Game-stage planner: Space Elevator phases and milestones |
 | `js/kitview.js` | Rail kit pictures: 3D, top view, cross-section |
 | `js/savefile.js` | Reads a save into a summary: mined nodes, factories, railways, stations, unlocks |
 | `js/saveworker.js` | Web worker that parses a save off the main thread |

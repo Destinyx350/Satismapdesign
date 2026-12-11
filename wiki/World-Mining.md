@@ -55,7 +55,9 @@ Nodes are grouped into outposts (within 350 m of an outpost centre). Then for ea
 
 ## The rail network
 
-Train outposts connect to the hub through a **minimum spanning tree**: the shortest set of track that reaches every train outpost. Each outpost's trains follow the tree to the hub. Route length is the tree length × 1.2 for terrain.
+Train outposts connect to the hub through a tree of track: as short as possible, but **no line carries more than two track pairs**. Where an area's trains would need more, its outposts get their own **trunk line** into the hub instead of sharing one (a capacity-limited spanning tree, Esau-Williams style). So the area round the hub never turns into a wall of parallel track; with every node mined there are about 9 trunk lines. The World tab lists how many. Route length is the tree length × 1.2 for terrain, or the routed length over the ground.
+
+Each outpost's **station** is turned so it lies clear of every other line and of the stations already placed: 24 directions are tried, those close to the junction's own lines skipped, and the one whose whole length stays farthest from other track wins.
 
 The network is designed the way rail guides build it (code in `js/rail.js`):
 

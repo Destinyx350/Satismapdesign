@@ -12,3 +12,8 @@ Satisfactory Wiki contributors.
 `data/game-data.json` is built from these files by `scripts/build_data_wiki.py`
 and is shared under the same licence (CC BY-NC-SA 4.0). The code of
 Satismapdesign stays under the MIT licence.
+
+`data/stages.json` (built by `scripts/build_stages.py`) takes the Space Elevator
+phase costs from the wiki's `Template:Project_Assembly_phases` (same licence,
+CC BY-NC-SA 4.0) and the milestones from SatisfactoryTools' data1.0.json (MIT,
+see `third_party/SATISFACTORYTOOLS-LICENSE`).
