@@ -5,7 +5,7 @@
 import { nodeCapacity, buildOutposts, geometricMedian, dist, TRANSPORT, WORLD } from "./logistics.js";
 import { MAX_CLOCK } from "./planner.js";
 import { shortName } from "./buildplan.js";
-import { designRail } from "./rail.js";
+import { designRail, trainLength, trackCapacity, RAIL } from "./rail.js";
 import { routePath } from "./terrain.js";
 
 export const WORLD_CENTRE = { x: Math.round((WORLD.minX + WORLD.maxX) / 2), y: Math.round((WORLD.minY + WORLD.maxY) / 2) };
@@ -28,6 +28,38 @@ function spanningTree(points) {
       const d = dist(points[u], points[v]);
       if (d < best[v]) { best[v] = d; parent[v] = u; }
     }
+  }
+  return parent;
+}
+
+/**
+ * A spanning tree where no line carries more than `cap` (in track pairs' worth
+ * of trains): Prim's algorithm, but a point may only join the tree where the
+ * whole way to the hub still has room. Busy areas then get their own trunk
+ * line into the hub instead of every train sharing one line (Esau-Williams
+ * style). load[i] is point i's share of one track pair.
+ */
+export function trunkTree(points, load, cap) {
+  const n = points.length;
+  const inTree = new Array(n).fill(false);
+  const parent = new Array(n).fill(-1);
+  const carried = new Array(n).fill(0);     // load on the line from i towards the hub
+  inTree[0] = true;
+  const room = (u, add) => { for (let k = u; k > 0; k = parent[k]) if (carried[k] + add > cap + 1e-9) return false; return true; };
+  for (let step = 1; step < n; step++) {
+    let bv = -1, bu = -1, bd = Infinity;
+    for (let v = 1; v < n; v++) {
+      if (inTree[v]) continue;
+      for (let u = 0; u < n; u++) {
+        if (!inTree[u]) continue;
+        // joining the hub directly costs a little extra, so nearby lines are shared when they have room
+        const d = dist(points[u], points[v]) * (u === 0 ? 1.05 : 1);
+        if (d < bd && room(u, load[v])) { bd = d; bu = u; bv = v; }
+      }
+    }
+    inTree[bv] = true;
+    parent[bv] = bu;
+    for (let k = bv; k > 0; k = parent[k]) carried[k] += load[bv];
   }
   return parent;
 }
@@ -103,7 +135,19 @@ export function planWorldMining(data, nodes, opts = {}) {
   // 5. Rail network: spanning tree over the hub and every train outpost.
   const railOutposts = outposts.filter((o) => o.mode === "train");
   const pts = [hub, ...railOutposts];
-  const parent = spanningTree(pts);
+  // A first tree (shortest track) tells how many trains each outpost needs; then the
+  // real network: trunk lines of at most RAIL_MAX_PAIRS track pairs each, so the
+  // area round the hub never turns into a wall of parallel track.
+  let parent = spanningTree(pts);
+  const straightPath = (i) => { let L = 0; for (let k = i; k > 0; k = parent[k]) L += dist(pts[k], pts[parent[k]]) * RAIL_TERRAIN; return L; };
+  const maxPairs = opts.maxPairs ?? RAIL_MAX_PAIRS;
+  // the trains each outpost needs depend on its route, and the route on the trains: settle in a few rounds
+  for (let round = 0; round < 3; round++) {
+    railOutposts.forEach((o, i) => { o.railPath = straightPath(i + 1); });
+    sizeTrains(data, railOutposts);
+    const load = [0, ...railOutposts.map((o) => trainShare(o))];
+    parent = trunkTree(pts, load, maxPairs * 0.8);   // a margin: each line is sized for its longest train
+  }
   // with terrain data, every stretch follows the ground: around lakes, along gentle slopes
   const routes = [];
   if (opts.terrain) for (let i = 1; i < pts.length; i++) routes[i] = routePath(opts.terrain.grid, opts.terrain.elev, pts[parent[i]], pts[i]);
@@ -118,29 +162,7 @@ export function planWorldMining(data, nodes, opts = {}) {
   let trains = 0, locos = 0, cars = 0, fluidCars = 0, drones = 0;
   for (const o of outposts) {
     if (o.mode === "train") {
-      const trip = (2 * o.railPath) / T.train.speed + 2 * T.train.dwell;
-      o.trip = trip;
-      // Cars needed per item for one round trip (+10%), then one train
-      // composition (up to 8 cars) that every train on this route shares;
-      // trains take turns at a station with one platform per car.
-      const need = Object.entries(o.items).map(([res, rate]) => {
-        const fluid = !!data.items[res].liquid;
-        const per = (rate * trip) / 60 * 1.1;
-        const n = Math.max(1, Math.ceil(fluid ? per / T.train.fluidCar : per / (T.train.carSlots * data.items[res].stack)));
-        // a freight platform loads from two belts: at most 2,400/min each
-        const byBelt = fluid ? Math.ceil(rate / 1200) : Math.ceil(rate / 2400);
-        return { res, fluid, rate, n, byBelt };
-      });
-      let trainsN = Math.max(1, Math.ceil(need.reduce((s, x) => s + x.n, 0) / T.train.carsPerTrain));
-      let comp;
-      for (;;) {
-        comp = need.map((x) => ({ ...x, c: Math.max(Math.ceil(x.n / trainsN), Math.min(x.byBelt, T.train.carsPerTrain)) }));
-        if (comp.reduce((s, x) => s + x.c, 0) <= T.train.carsPerTrain || trainsN > 50) break;
-        trainsN++;
-      }
-      o.platforms = comp.flatMap((x) => Array.from({ length: x.c }, () => ({ res: x.res, fluid: x.fluid, rate: x.rate / x.c })));
-      o.trainsNeeded = trainsN;
-      o.trains = o.trainsNeeded;
+      sizeTrains(data, [o]);
       trains += o.trains;
       locos += o.trains * 2;
       cars += o.platforms.length * o.trains;
@@ -182,6 +204,48 @@ export function planWorldMining(data, nodes, opts = {}) {
       hubStations, hubPlatforms,
     },
   };
+}
+
+
+const RAIL_MAX_PAIRS = 2;   // at most this many track pairs side by side on any line
+
+/**
+ * Cars and trains for train outposts (uses o.railPath): enough freight cars per
+ * item for one round trip (+10%), one composition of up to 8 cars every train
+ * on the route shares, and as many trains as the flow needs.
+ */
+function sizeTrains(data, list) {
+  const T = TRANSPORT;
+  for (const o of list) {
+    const trip = (2 * o.railPath) / T.train.speed + 2 * T.train.dwell;
+    o.trip = trip;
+    const need = Object.entries(o.items).map(([res, rate]) => {
+      const fluid = !!data.items[res].liquid;
+      const per = (rate * trip) / 60 * 1.1;
+      const n = Math.max(1, Math.ceil(fluid ? per / T.train.fluidCar : per / (T.train.carSlots * data.items[res].stack)));
+      // a freight platform loads from two belts: at most 2,400/min each
+      const byBelt = fluid ? Math.ceil(rate / 1200) : Math.ceil(rate / 2400);
+      return { res, fluid, rate, n, byBelt };
+    });
+    let trainsN = Math.max(1, Math.ceil(need.reduce((s, x) => s + x.n, 0) / T.train.carsPerTrain));
+    let comp;
+    for (;;) {
+      comp = need.map((x) => ({ ...x, c: Math.max(Math.ceil(x.n / trainsN), Math.min(x.byBelt, T.train.carsPerTrain)) }));
+      if (comp.reduce((s, x) => s + x.c, 0) <= T.train.carsPerTrain || trainsN > 50) break;
+      trainsN++;
+    }
+    o.platforms = comp.flatMap((x) => Array.from({ length: x.c }, () => ({ res: x.res, fluid: x.fluid, rate: x.rate / x.c })));
+    o.trainsNeeded = trainsN;
+    o.trains = trainsN;
+  }
+}
+
+/** One outpost's trains as a share of one track pair's capacity (same rule as the rail design). */
+function trainShare(o) {
+  const tph = o.trains * (3600 / o.trip);
+  const tLen = trainLength(o.platforms.length);
+  const blockLen = Math.max(RAIL.minBlock, Math.ceil((tLen * 1.25) / 10) * 10);
+  return tph / (trackCapacity(blockLen, tLen).perHour * RAIL.maxUse);
 }
 
 /** The distinct station blueprints needed: identical layouts are shared. */

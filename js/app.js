@@ -11,7 +11,8 @@ import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } f
 import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 import { unlocksFromSchematics } from "./savefile.js";
-import { decodeTerrain, elevationGrid, routePath } from "./terrain.js";
+import { decodeTerrain, elevationGrid, routePath, nearestWater } from "./terrain.js";
+import { planPower, POWER_TYPES } from "./power.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL, trainLength } from "./rail.js";
 import { kitPieces, layoutPiece, buildPiece, designerFor, pieceFileName, KIT_DEFAULTS } from "./railkit.js";
@@ -29,6 +30,7 @@ let worldNodes = [];
 let map;
 let plan = null;
 let lg = null;
+let pw = null;          // the active factory's power plant, see js/power.js
 let aiAdvice = null;
 let floor = 0;
 let producible = [];
@@ -60,6 +62,7 @@ const state = {
   world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null, sel: { mode: "filter", resources: null, purities: null, off: [], on: [] } },
   mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true, trackColours: "direction" },
   saveOpts: { avoidUsed: true, show: true },
+  power: { type: "coal" }, // power plant for the active factory: coal, fuel, turbofuel, nuclear or none
   source: "nodes",        // the active factory's raw resources: "nodes" or "hub" (a world-mining hub)
   factories: [],          // every factory; the active one is mirrored in the fields above
   active: 0,
@@ -610,6 +613,7 @@ function railSectionHtml(w) {
       <div class="kpi"><b>${Math.round(r.busiest * 100)}%</b><small>busiest track used</small></div>
     </div>
     <table class="wtable"><tbody>
+      <tr><td>Trunk lines into ${esc(w.hubName)} (at most 2 track pairs each)</td><td class="num">${w.network.edges.filter((e) => e.from === 0).length}</td></tr>
       <tr><td>T junctions</td><td class="num">${k.T || 0}</td></tr>
       <tr><td>Four-way interchanges</td><td class="num">${k.cross || 0}</td></tr>
       <tr><td>Roundabouts (5 or more ways)</td><td class="num">${k.roundabout || 0}</td></tr>
@@ -988,6 +992,48 @@ function drawJunctionGuide(canvas, id) {
   }
 }
 
+
+/** The power plant for the active factory, on nodes nobody else uses. */
+function planPowerPlant(reserved) {
+  pw = null;
+  const type = state.power?.type || "coal";
+  if (type === "none" || !lg) return;
+  const free = plannableNodes().filter((n) => !reserved.has(n.id));
+  pw = planPower(data, {
+    type, demand: lg.power.total, factory: lg.site, nodes: free, recipes: recipeSet(),
+    minerTier: state.minerTier, maxClock: state.maxClock,
+    waterAt: terrain ? (p) => nearestWater(terrain.grid, p) : null,
+  });
+  if (pw.ok) for (const e of pw.extraction) reserved.add(e.node.id);
+}
+
+function powerHtml() {
+  const opts = [["none", "No plant"], ...Object.entries(POWER_TYPES).map(([k, v]) => [k, v.label])];
+  const pick = `<label class="inline">Power plant <select data-power="type">${opts.map(([k, l]) => `<option value="${k}" ${k === (state.power?.type || "coal") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  if (!pw) return `<div class="powerplan">${pick}</div>`;
+  if (!pw.ok) return `<div class="powerplan">${pick}<p class="warn">${esc(pw.reason)}</p></div>`;
+  const short = Object.entries(pw.shortages);
+  return `<div class="powerplan">${pick}
+    <div class="pitems"><span class="ioi">${icon(pw.generator, 28)} <b>${pw.count}×</b> ${esc(data.buildings[pw.generator].name)}: ${fmt(pw.capacity)} MW</span>
+      <span class="ioi">${icon(pw.fuel.item, 24)} ${fmt(pw.fuel.rate)}${data.items[pw.fuel.item].liquid ? " m³" : ""}/min ${esc(itemName(data, pw.fuel.item))}</span>
+      ${pw.water.rate ? `<span class="ioi">${icon("Desc_Water_C", 24)} ${fmt(pw.water.rate)} m³/min water, ${pw.water.pumps} Water Extractor${pw.water.pumps > 1 ? "s" : ""}</span>` : ""}</div>
+    ${short.length ? `<p class="warn">Not enough free ${short.map(([r]) => esc(itemName(data, r))).join(", ")} nodes for the plant. Pick another plant type or free some nodes.</p>` : ""}
+    ${statRow([
+      ["Plant site", `x ${pw.site.x}, y ${pw.site.y} m, ${pw.extraction.length} node${pw.extraction.length === 1 ? "" : "s"} beside it`],
+      ["Power line", pw.line.length ? `${fmt(pw.line.length)} m to the factory, ${pw.line.poles} Power Poles Mk.3` : "at the factory"],
+      ["Plant's own use", `${fmt(pw.ownUse)} MW (miners, pumps, refineries)`],
+    ])}
+    <p class="plabel">Buildings</p>
+    <div class="kitparts">${pw.bill.map((b) => `<span title="${esc(b.name)}">${icon(b.id, 22)}${b.n}</span>`).join("")}</div>
+    <ol class="build-steps small">${pw.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    <button class="btn small" data-power="show">Show on the map</button></div>`;
+}
+
+function bindPower() {
+  $$('[data-power="type"]').forEach((sel) => sel.addEventListener("change", (e) => { state.power = { ...state.power, type: e.target.value }; save(); design(); }));
+  $$('[data-power="show"]').forEach((b) => b.addEventListener("click", () => { if (pw?.ok) { if (isPhone()) setPane("map"); map.frame([pw.site, lg.site, ...pw.extraction.map((x) => x.node)], 80); } }));
+}
+
 /* ---------- several factories ---------- */
 function activeFactory() {
   return Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]));
@@ -1152,6 +1198,7 @@ function design({ frame = false } = {}) {
   routeLogistics();
   if (state.autoSite || !state.site) state.site = lg.site;
   reserve(lg, reserved, budget);
+  planPowerPlant(reserved);
   after();
   storeActive();
   renderFactoryBar();
@@ -1245,6 +1292,7 @@ function renderSummary() {
       <tr><td><strong>Total</strong></td><td class="num"><strong>${fmt(lg.power.total)} MW</strong></td></tr>
     </tbody></table>
     <p class="hint-text">Covered by ${gens}.</p>
+    ${powerHtml()}
     ${lg.supply && Object.keys(lg.supply.items).length ? `<h3>From ${esc(lg.supply.name)}</h3>
       ${Object.entries(lg.supply.items).map(([r, v]) => `<div class="res-row">${icon(r, 28)}<span>${esc(itemName(data, r))}<br><small class="fine">delivered by the world-mining hub</small></span><span class="num">${fmt(v)}<small>/min</small></span></div>`).join("")}
       <p class="fine">The factory stands ${fmt(lg.supply.distance)} m from ${esc(lg.supply.name)}: belt the hub's unload buffers straight into its input manifolds.</p>` : ""}
@@ -1260,6 +1308,7 @@ function renderSummary() {
     </div>
     <p class="fine">Questions or ideas? <a href="${REPO}/discussions" target="_blank" rel="noopener">Join the discussions</a>.</p>`;
   $("#auto-site")?.addEventListener("click", () => { state.autoSite = true; save(); design({ frame: true }); });
+  bindPower();
   $$("[data-ofactory]").forEach((b) => b.addEventListener("click", () => switchFactory(+b.dataset.ofactory)));
   $("#copy-link").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { e.target.textContent = "Your browser blocked the clipboard"; }
@@ -1858,6 +1907,9 @@ function fillTip(tip, hit) {
   } else if (hit.type === "rail") {
     const e = hit.data;
     t(icon("bld:Railway", 30), `Railway, ${fmt(e.length)} m`, `${e.tracks > 1 ? `${e.tracks} track pairs` : "Double track"}, ${Math.round(e.trainsPerHour)} trains an hour each way`, `${Math.round(e.use * 100)}% of its capacity`, "Click for signals and details");
+  } else if (hit.type === "power") {
+    const p = hit.data;
+    t(icon(p.generator, 30), `Power plant: ${p.count}× ${esc(data.buildings[p.generator].name)}`, `${fmt(p.capacity)} MW from ${fmt(p.fuel.rate)}${data.items[p.fuel.item].liquid ? " m³" : ""}/min ${esc(itemName(data, p.fuel.item))}`, `${fmt(p.line.length)} m of power line to the factory`, "Click for the plant");
   } else if (hit.type === "wstation") {
     const o = hit.data;
     t(icon("bld:Train Station", 30), esc(o.names.load), `${o.platforms.length} platform${o.platforms.length > 1 ? "s" : ""}: ${o.platforms.map((p) => esc(shortName2(p.res))).join(", ")}`, `${o.trains} train${o.trains > 1 ? "s" : ""}, one at the platforms at a time`, "Click for the station");
@@ -1985,6 +2037,7 @@ function popupAnchor(hit, w) {
   if (hit.type === "savefactory" || hit.type === "savestation") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "otherfactory") return hit.data.lg.site;
   if (hit.type === "woutpost" || hit.type === "wstation") return { x: hit.data.x, y: hit.data.y };
+  if (hit.type === "power") return hit.data.site;
   if (hit.type === "route") { const r = lg.routes.find((x) => x.from === hit.key); return r ? r.fromXY : w; }
   return { x: w.x, y: w.y };
 }
@@ -2090,6 +2143,8 @@ function renderPopup() {
     act("skip-outpost", "Skip this outpost", "");
     if (train && T) act("outpost-bp", "Station blueprints", "accent");
     act("outpost-list", "Show in list", "ghost");
+  } else if (h.type === "power") {
+    html = `<header class="phead">${icon(pw.generator, 44, { eager: true })}<div><h4>Power plant</h4><p>For ${esc(state.factoryName || "HQ")}: ${fmt(pw.demand)} MW needed</p></div></header>${powerHtml()}`;
   } else if (h.type === "wstation") {
     const o = worldPlan.outposts.find((x) => x.id === h.key) || h.data;
     const j = worldPlan.network.junctions.find((x) => x.id === o.id);
@@ -2173,6 +2228,7 @@ function renderPopup() {
   if (h.type === "junction") drawJunctionDiagram(el.querySelector(".jdiagram"), h.data);
   placePopup();
   el.querySelectorAll("[data-pa]").forEach((b) => b.addEventListener("click", () => popupAction(b.dataset.pa, b)));
+  if (h.type === "power") bindPower();
   el.querySelectorAll("[data-pmode]").forEach((b) => b.addEventListener("click", () => {
     state.routeOverrides[h.key] = b.dataset.pmode;
     lg.routes.find((x) => x.from === h.key).chosen = b.dataset.pmode;
@@ -2465,6 +2521,7 @@ function updateMap() {
   map.saveLayer = saveSummary && state.saveOpts.show ? saveSummary : null;
   map.others = world ? [] : others.map((o) => ({ i: o.i, name: o.name, colour: o.colour, lg: o.lg, side: o.lg.platform.side }));
   map.supply = !world && lg?.supply && Object.keys(lg.supply.items).length ? lg.supply : null;
+  map.power = !world && lg ? pw : null;
   map.saveUsed = new Set(saveSummary ? saveSummary.used.map((u) => u.id) : []);
   map.hidden = new Set(state.hidden);
   map.onlyUsed = state.onlyUsed;
@@ -2479,6 +2536,7 @@ function updateMap() {
       || (popHit.type === "woutpost" && worldOn && !worldPlan.outposts.some((o) => o.id === popHit.key))
       || (popHit.type === "factory" && world)
       || (popHit.type === "station" && (world || !lg))
+      || (popHit.type === "power" && (world || !pw?.ok))
       || ((popHit.type === "savefactory" || popHit.type === "savestation") && !map.saveLayer)
       || (popHit.type === "otherfactory" && !others.some((o) => o.i === popHit.key));
     if (gone) closePopup(); else renderPopup();

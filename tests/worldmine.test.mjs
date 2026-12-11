@@ -144,3 +144,20 @@ test("terrain routing: around water, on the map, and longer than straight", asyn
   const plain = planWorldMining(data, nodes, {});
   assert.equal(plain.network.rail.routed, false);
 });
+
+test("trunk lines: no line needs more than two track pairs, busy areas get their own line into the hub", () => {
+  const w = planWorldMining(data, nodes, {});
+  for (const e of w.network.edges) assert.ok(e.tracks <= 2, `${e.from}->${e.to}: ${e.tracks} pairs`);
+  assert.ok(w.network.edges.filter((e) => e.from === 0).length >= 3);
+  // without the limit the same plan would pile up many pairs near the hub
+  const free = planWorldMining(data, nodes, { maxPairs: 99 });
+  assert.ok(Math.max(...free.network.edges.map((e) => e.tracks)) > 2);
+});
+
+test("each station is turned to lie clear of other lines", () => {
+  const w = planWorldMining(data, nodes, {});
+  const st = w.network.junctions.filter((j) => !j.station.hub);
+  assert.ok(st.every((j) => j.stationDir && Math.abs(Math.hypot(j.stationDir.x, j.stationDir.y) - 1) < 1e-9));
+  const clear = st.map((j) => j.stationClear);
+  assert.ok(clear.filter((c) => c >= 30).length >= clear.length * 0.95, `clearances ${clear.join(",")}`);
+});

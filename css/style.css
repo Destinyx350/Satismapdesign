@@ -670,3 +670,5 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .kitparts span { display: inline-flex; align-items: center; gap: 4px; }
 .kitcard .btn { justify-self: start; }
 .kitnotes li { margin: 6px 0; max-width: 80ch; }
+.powerplan { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid rgba(255,225,74,.35); border-radius: 8px; background: rgba(255,225,74,.05); }
+.powerplan label.inline { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }

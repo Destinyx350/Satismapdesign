@@ -223,3 +223,20 @@ function smooth(pts) {
   out.push(pts[pts.length - 1]);
   return out;
 }
+
+/** The middle of the nearest water cell to p (within maxR metres), or null. */
+export function nearestWater(t, p, maxR = 3000) {
+  const ci = Math.floor((p.x - t.world.minX) / t.cell), cj = Math.floor((p.y - t.world.minY) / t.cell);
+  const R = Math.ceil(maxR / t.cell);
+  let best = null, bd = Infinity;
+  for (let r = 0; r <= R && r * t.cell <= bd; r++) {
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+      if (i < 0 || j < 0 || i >= t.cols || j >= t.rows || t.grid[j * t.cols + i] !== WATER) continue;
+      const x = t.world.minX + (i + 0.5) * t.cell, y = t.world.minY + (j + 0.5) * t.cell;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < bd) { bd = d; best = { x: Math.round(x), y: Math.round(y) }; }
+    }
+  }
+  return best;
+}

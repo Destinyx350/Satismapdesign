@@ -383,6 +383,7 @@ export class MapView {
     } else {
       if (this.others?.length) this.drawOthers();
       if (this.supply && this.site) this.drawSupply();
+      if (this.power?.ok && this.site) this.drawPower();
       if (this.logistics) this.drawRoutes();
       this.drawNodes();
       if (this.site) this.drawSite();
@@ -716,6 +717,52 @@ export class MapView {
     if (this.opts.labels) this.label(`${this.supply.name}: world-mining hub`, a.x, a.y - r - 14, "#2a1a00", "#ffb547", null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
   }
 
+  /** The factory's power plant: the plant, its nodes, water pipe and the power line with its poles. */
+  drawPower() {
+    const { ctx } = this;
+    const p = this.power;
+    const g = this.stage(0.6, 0.9);
+    if (g <= 0) return;
+    ctx.globalAlpha = g;
+    const a = this.toScreen(p.site), b = this.toScreen(this.site);
+    const hot = this.isHot("power", "plant");
+    // the power line, with a dot at every pole
+    if (hot) strokePath(ctx, [a, b], "rgba(255,255,255,.3)", 12);
+    strokePath(ctx, [a, b], "rgba(15,20,24,.75)", 5);
+    strokePath(ctx, [a, b], "#ffe14a", 2.4, [9, 6]);
+    if (this.animating()) strokePath(ctx, [a, b], "rgba(255,255,255,.9)", 1.6, [3, 21], -((this.t * 60) % 24));
+    const n = p.line.poles;
+    if (n > 1 && Math.hypot(b.x - a.x, b.y - a.y) / (n - 1) > 7) for (let i = 0; i < n; i++) {
+      const q = { x: a.x + ((b.x - a.x) * i) / (n - 1), y: a.y + ((b.y - a.y) * i) / (n - 1) };
+      ctx.beginPath(); ctx.arc(q.x, q.y, 2.6, 0, Math.PI * 2); ctx.fillStyle = "#ffe14a"; ctx.fill(); ctx.strokeStyle = "#2a1a00"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    this.addHit("power", "plant", p, { line: [a, b], w: 7 }, 2);
+    // water pipe to the plant
+    if (p.water.at) {
+      const w = this.toScreen(p.water.at);
+      strokePath(ctx, [w, a], "rgba(15,20,24,.75)", 5);
+      strokePath(ctx, [w, a], MODE_COLORS.pipe, 2.4);
+      ctx.beginPath(); ctx.arc(w.x, w.y, 4, 0, Math.PI * 2); ctx.fillStyle = MODE_COLORS.pipe; ctx.fill();
+    }
+    // the plant's nodes, joined to it
+    for (const e of p.extraction) {
+      const s = this.toScreen(e.node);
+      strokePath(ctx, [s, a], "rgba(255,225,74,.55)", 1.6, [2, 4]);
+      ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, Math.PI * 2); ctx.strokeStyle = "#ffe14a"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    // the plant
+    const r = Math.max(10, Math.min(26, 40 * this.view.scale));
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(a.x - r + 3, a.y - r + 4, r * 2, r * 2);
+    ctx.fillStyle = "#ffe14a"; ctx.strokeStyle = hot ? "#fff" : "#5a4500"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.rect(a.x - r, a.y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    const img = canvasIcon(p.generator, () => this.draw());
+    if (img && img.complete && img.naturalWidth && r >= 12) ctx.drawImage(img, a.x - r + 2, a.y - r + 2, r * 2 - 4, r * 2 - 4);
+    else { ctx.fillStyle = "#2a1a00"; ctx.font = `800 ${Math.round(r * 1.2)}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText("⚡", a.x, a.y + r * 0.42); ctx.textAlign = "left"; }
+    this.addHit("power", "plant", p, { r: [a.x - r - 2, a.y - r - 2, r * 2 + 4, r * 2 + 4] }, 5);
+    if (this.opts.labels) this.label(`Power plant: ${p.count}× ${p.label}, ${Math.round(p.capacity)} MW`, a.x, a.y - r - 14, "#2a1a00", "#ffe14a", null, true, "700 12px 'Barlow Semi Condensed', sans-serif");
+    ctx.globalAlpha = 1;
+  }
+
   /** Factory size: the blueprint placement plan when known, else the rough layout. */
   factoryShape() {
     if (this.placement) return { side: this.placement.side, floors: this.placement.floors.length, kind: "placement" };
@@ -950,7 +997,7 @@ export class MapView {
       });
       const dirs = legDirections(at, others);
       let k = 0;
-      const legs = info.map((l) => ({ u: l.edge != null ? dirs.legs[k++] : dirs.station, pairs: l.pairs, role: l.role }));
+      const legs = info.map((l) => ({ u: l.edge != null ? dirs.legs[k++] : j.stationDir || dirs.station, pairs: l.pairs, role: l.role }));
       const R = junctionRadius(legs.length, Math.max(1, ...legs.map((l) => l.pairs)), S, j.kind);
       return { j, at, legs, R };
     });

@@ -143,6 +143,8 @@ export function designRail(pts, parent, terrain = 1.2, routes = []) {
     junctions.push({ at: { x: p.x, y: p.y }, point: i, id: i === 0 ? "hub" : p.id, legs: legs.length, legInfo: legs, conn, kind, edges: edgeAt[i], station, track, pathSignals, blockSignals });
   }
 
+  placeStations(junctions, edges);
+
   const lineTrack = edges.reduce((s, e) => s + e.length * 2 * e.tracks, 0);
   const junctionTrack = junctions.reduce((s, j) => s + j.track, 0);
   const totals = {
@@ -174,4 +176,68 @@ export function routeRail(distance, trains, cars, terrain = 1.2) {
   const blockLength = Math.max(RAIL.minBlock, Math.ceil((tLen * 1.25) / 10) * 10);
   const blocks = Math.max(1, Math.floor(length / blockLength));
   return { tracks: 1, length, track: length * 2 + 4 * RAIL.junctionRadius, blockSignals: (blocks - 1) * 2 + 4, pathSignals: 4, blockLength, blocks };
+}
+
+/** Distance from point p to segment ab. */
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+/** Length of a station as drawn: switches, waiting bays, platforms and the turning loop (m). */
+export function stationLength(platforms, bays) {
+  const t = trainLength(platforms || 1);
+  return RAIL.junctionRadius + 10 + 34 * 2 + (bays ? t + 34 : 0) + t + 40;
+}
+
+/**
+ * Turn each station so it lies clear of every track: try 24 directions, skip
+ * those close to the junction's own lines, and keep the one whose whole length
+ * stays farthest from other lines and from stations already placed. Sets
+ * junction.stationDir (a unit vector in map metres).
+ */
+function placeStations(junctions, edges) {
+  const placed = [];   // station centre lines already chosen: [a, b]
+  const order = junctions.filter((j) => !j.station.hub).sort((a, b) => (b.station.platforms || 0) - (a.station.platforms || 0));
+  for (const j of order) {
+    const at = j.at;
+    const len = stationLength(j.station.platforms, j.station.bays);
+    const reach = len + 80;
+    // directions of the junction's own lines as they leave it
+    const own = j.edges.map((k) => {
+      const e = edges[k];
+      const path = e.path;
+      const q = e.from === j.point ? path[Math.min(1, path.length - 1)] : path[Math.max(0, path.length - 2)];
+      const d = Math.hypot(q.x - at.x, q.y - at.y) || 1;
+      return { x: (q.x - at.x) / d, y: (q.y - at.y) / d };
+    });
+    // every segment of every line near this junction
+    const segs = [];
+    for (const e of edges) {
+      const xs = e.path.map((q) => q.x), ys = e.path.map((q) => q.y);
+      if (Math.min(...xs) > at.x + reach || Math.max(...xs) < at.x - reach || Math.min(...ys) > at.y + reach || Math.max(...ys) < at.y - reach) continue;
+      for (let i = 1; i < e.path.length; i++) segs.push([e.path[i - 1], e.path[i]]);
+    }
+    for (const [a, b] of placed) segs.push([a, b]);
+    let best = null;
+    for (let k = 0; k < 24; k++) {
+      const ang = (k / 24) * Math.PI * 2;
+      const u = { x: Math.cos(ang), y: Math.sin(ang) };
+      const gap = Math.min(...own.map((v) => Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y)))), Math.PI);
+      if (gap < (40 * Math.PI) / 180) continue;
+      let clear = Infinity;
+      for (let s0 = RAIL.junctionRadius + 20; s0 <= len; s0 += 15) {
+        const p = { x: at.x + u.x * s0, y: at.y + u.y * s0 };
+        for (const [a, b] of segs) clear = Math.min(clear, segDist(p, a, b));
+      }
+      // clear of other lines first (up to 60 m counts), then the widest angle from its own lines
+      const score = Math.min(clear, 60) * 10 + gap;
+      if (!best || score > best.score) best = { u, score, clear };
+    }
+    if (!best) continue;
+    j.stationDir = best.u;
+    j.stationClear = Math.round(best.clear);
+    placed.push([{ x: at.x + best.u.x * RAIL.junctionRadius, y: at.y + best.u.y * RAIL.junctionRadius }, { x: at.x + best.u.x * len, y: at.y + best.u.y * len }]);
+  }
 }
