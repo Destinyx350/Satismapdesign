@@ -67,6 +67,8 @@ The network is designed the way rail guides build it (code in `js/rail.js`):
 - **Stations and waiting bays.** Each outpost's station sits on its own track off the line, joined by a crossover. If more than one train serves it, it gets **waiting bays** (one per extra train, up to 4) so a waiting train doesn't block the main line.
 - **The hub yard.** Every line runs straight into the hub yard of stations, one per outpost, so trains from different lines never cross.
 
+On the map, tracks are coloured by direction: **orange** runs towards the hub (loaded trains), **blue** away from it (empty trains); extra track pairs are lighter shades. Block boundaries show as dark ticks, and labels on the tracks say where each one goes ("→ HUB", "→ A, B"). Hovering a stretch lights up its whole line, from its outposts to the hub. In **Layers** you can colour each signal block instead. Trains on one track always stay at least a block plus a train length apart, so two trains never share a block.
+
 The World tab shows the totals: track, path and block signals, junction types, extra track pairs and waiting bays. On the map every track is drawn as a coloured band, each signal block in its own colour and junctions in green, with P and B signs and moving trains (loaded trains orange, empty ones grey). Click a junction for a drawing of its layout and the steps to build it, or a stretch of rail for its traffic, blocks and capacity.
 
 ## Trains and stations

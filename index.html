@@ -23,6 +23,7 @@
       <button role="tab" aria-selected="true" data-view="planner">Planner</button>
       <button role="tab" aria-selected="false" data-view="items">Items</button>
       <button role="tab" aria-selected="false" data-view="machines">Machines</button>
+      <button role="tab" aria-selected="false" data-view="railkit">Rail kit</button>
       <button role="tab" aria-selected="false" data-view="guide">Guide</button>
     </nav>
     <span class="dataver" id="dataver"></span>
@@ -283,6 +284,10 @@
     </section>
 
     <!-- GUIDE -->
+    <section class="view railkit" id="view-railkit" hidden>
+      <article class="panel reader kitpage" id="railkit"></article>
+    </section>
+
     <section class="view guide" id="view-guide" hidden>
       <article class="panel reader prose">
         <h1>How Satismapdesign works</h1>
@@ -314,6 +319,8 @@
         <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
         <h2>Your save and several factories</h2>
         <p>Under <em>Your save</em>, load a <code>.sav</code> file: the planner skips the nodes you already mine, can copy your unlocks, and shows your factories, railways and stations in purple. The file is read in your browser and never uploaded. With <em>+ New factory</em> you can plan more factories in the same world; they never share a node, and a factory can take its ores and oil straight from a world-mining hub.</p>
+        <h2>Rail kit</h2>
+        <p>The <em>Rail kit</em> tab has prebuilt railway corridors as blueprints: double track on foundations with a hypertube, street lights, a power line and, if you like, a street on top. They come as straights, curves to the left and right, a hypertube entrance and a bridge deck, each with a 3D picture, a top view and a cross-section. There are also picture guides for junctions, roundabouts, stations and signals.</p>
         <h2>Community</h2>
         <p>Satismapdesign has a home on <a href="https://github.com/Destinyx350/Satismapdesign/discussions" target="_blank" rel="noopener">GitHub Discussions</a>:</p>
         <ul>

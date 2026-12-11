@@ -58,7 +58,7 @@ h1, h2, h3, h4 { font-family: var(--cond); font-weight: 700; line-height: 1.15; 
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
 .brand span { font-family: var(--cond); font-weight: 700; font-size: 21px; }
 .tabs { display: flex; height: 100%; }
-.tabs button { background: none; border: 0; color: var(--muted); padding: 0 14px; cursor: pointer; font-family: var(--cond); font-weight: 600; font-size: 16px; border-bottom: 3px solid transparent; }
+.tabs button { white-space: nowrap; background: none; border: 0; color: var(--muted); padding: 0 14px; cursor: pointer; font-family: var(--cond); font-weight: 600; font-size: 16px; border-bottom: 3px solid transparent; }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--factory); }
 .dataver { margin-left: auto; font-size: 13px; color: var(--faint); }
@@ -646,3 +646,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .fname input { flex: 1; min-width: 0; }
 .fsrc-h { margin: 4px 0 4px; font-size: 13px; color: var(--muted); }
 .seg input:disabled + span { opacity: .45; cursor: not-allowed; }
+
+/* ---------- rail kit ---------- */
+.view.railkit { overflow: auto; }
+.kitpage { max-width: 1240px; margin: 0 auto; width: 100%; }
+.kitopts { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--raise); }
+.kitopts .btn { margin-left: auto; }
+.kitgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; margin: 10px 0 18px; }
+.kitcard { margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; display: flex; flex-direction: column; }
+.kitpic { display: block; width: 100%; height: 210px; background: #151b21; }
+.kitviews { display: flex; gap: 2px; padding: 6px 8px 0; }
+.kitviews .tool { padding: 4px 10px; font-size: 13px; border: 1px solid var(--line); }
+.kitcard figcaption { padding: 8px 12px 12px; display: grid; gap: 6px; }
+.kitcard figcaption > b { font: 600 17px var(--cond); }
+.kitcard figcaption > small { color: var(--muted); }
+.kitparts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.kitparts span { display: inline-flex; align-items: center; gap: 4px; }
+.kitcard .btn { justify-self: start; }
+.kitnotes li { margin: 6px 0; max-width: 80ch; }

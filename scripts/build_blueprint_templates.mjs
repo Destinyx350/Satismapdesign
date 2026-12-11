@@ -33,7 +33,7 @@ const DROP_ENTITY = new Set(["mCurrentManufacturingProgress", "mLastProductivity
   "mCurrentRecipe", "mCurrentPotential", "mPendingPotential", "mConveyorChainActor", "mCurrentOutputIndex", "mCurrentInputIndex",
   "mWireInstances", "mCachedLength", "mSplineData", "mDidFirstTimeUse", "mManufacturingSpeed",
   "mSnappedPassthroughs", "mRailroadTrack", "mIsInLoadMode", "mTimeSinceLastLoadTransferUpdate", "mTimeSinceLastUnloadTransferUpdate",
-  "mSmoothedUnloadRate", "mSmoothedLoadRate", "mInfo"]);
+  "mSmoothedUnloadRate", "mSmoothedLoadRate", "mInfo", "mBlueprintProxy", "mTimeSinceStartStopProducing"]);
 const DROP_COMPONENT = new Set(["mConnectedComponent", "mWires", "mAllowedItemDescriptors", "mPipeNetworkID", "mHiddenConnections",
   "mConnectedTo", "mRailroadTrackConnection", "platformOwner", "mConnectedComponents"]);
 
@@ -120,7 +120,7 @@ function emptyInventory(prop) {
   }
   return prop;
 }
-const SPLINE = /^Build_(ConveyorBelt|Pipeline(MK2)?_C$)/;
+const SPLINE = /^Build_(ConveyorBelt|Pipeline(MK2)?_C$|RailroadTrack_C$|PipeHyper_C$)/;
 function zeroFluid(props) {
   if (props?.mFluidBox?.value && typeof props.mFluidBox.value.value === "number") props.mFluidBox.value.value = 0;
 }
@@ -222,6 +222,73 @@ const propTemplates = {
   wires: (() => { const p = clone(anyPowerComp.properties.mWires); p.values = []; return p; })(),
   recipe: clone(anyRecipe.properties.mCurrentRecipe),
 };
+
+// ---- 4b. rail kit: track, hypertube, supports, lights, foundations, pillars ----
+const KIT = ["Build_RailroadTrack_C", "Build_PipeHyper_C", "Build_PipeHyperSupport_C", "Build_StreetLight_C", "Build_PipeHyperStart_C"];
+for (const c of KIT) {
+  const t = template(c);
+  if (!t) { console.log("no sample for", c); continue; }
+  if (power[c]) t.power = power[c];
+  classes[c] = t;
+}
+// where the tube sits on a hypertube support: tube centre height = mLength + offset
+{
+  const tubes = objs.filter((o) => cls(o) === "Build_PipeHyper_C");
+  const samples = [];
+  for (const sp of objs.filter((o) => cls(o) === "Build_PipeHyperSupport_C")) {
+    const base = tr(sp);
+    let best = null;
+    for (const tb of tubes) {
+      for (const pt of tb.properties.mSplineData?.values || []) {
+        const l = pt.properties.Location.value;
+        const w = qrot(tb.transform.rotation, [l.x, l.y, l.z]);
+        const p = [w[0] + tr(tb)[0], w[1] + tr(tb)[1], w[2] + tr(tb)[2]];
+        const d = Math.hypot(p[0] - base[0], p[1] - base[1]);
+        if (d < 60 && (!best || d < best.d)) best = { d, dz: p[2] - base[2] };
+      }
+    }
+    if (best) samples.push(Math.round(best.dz - (sp.properties.mLength?.value || 0)));
+  }
+  const m = samples.length ? mode(samples) : { value: 200, agree: 0, of: 0 };
+  classes.Build_PipeHyperSupport_C.tubeOffset = { z: m.value, agree: `${m.agree}/${m.of}` };
+  console.log("hypertube support: tube centre = mLength +", m.value, "cm", `(${m.agree}/${m.of})`);
+}
+// the hypertube entrance: where its tube connection is, measured from connected tubes
+{
+  const acc = [];
+  for (const e of objs.filter((o) => cls(o) === "Build_PipeHyperStart_C")) {
+    const c = objs.find((o) => o.parentEntityName === e.instanceName && /Hyper/.test(o.typePath));
+    const ref = c?.properties.mConnectedComponent?.value?.pathName;
+    const tube = ref && byName.get(byName.get(ref)?.parentEntityName);
+    if (!tube) continue;
+    const pts = tube.properties.mSplineData.values;
+    const which = /Connection0$/.test(ref) ? 0 : 1;
+    const pt = pts[which === 0 ? 0 : pts.length - 1];
+    const l = pt.properties.Location.value;
+    const w = qrot(tube.transform.rotation, [l.x, l.y, l.z]);
+    const tan = (which === 0 ? pt.properties.LeaveTangent : pt.properties.ArriveTangent).value;
+    const dir = qrot(inv(e.transform.rotation), qrot(tube.transform.rotation, [tan.x, tan.y, tan.z]));
+    const n = Math.hypot(...dir) || 1;
+    acc.push({ local: local(e, [w[0] + tr(tube)[0], w[1] + tr(tube)[1], w[2] + tr(tube)[2]]).map((v) => Math.round(v / 10) * 10), dir: dir.map((v) => Math.round((v / n) * 10) / 10) });
+  }
+  if (acc.length) { const m = mode(acc); classes.Build_PipeHyperStart_C.ports = { PipeHyperStartConnection: { ...m.value, agree: `${m.agree}/${m.of}` } }; }
+}
+// foundations and pillars are "lightweight" in saves; in blueprints they are plain objects like this one
+{
+  const fb = Parser.ParseBlueprintFiles("f", buf("release-two-foundations.sbp"), buf("release-two-foundations.sbpcfg"));
+  const f0 = clone(fb.objects.find((o) => /Build_Foundation_8x1_01_C/.test(o.typePath)));
+  const lw = objs.find((o) => /LightweightBuildableSubsystem/.test(o.typePath));
+  const want = /Build_(Foundation_8x4_01|Foundation_8x2_01|Foundation_8x1_01|Foundation_Concrete_8x4|Foundation_ConcretePolished_8x4|Foundation_Asphalt_8x4|Foundation_Asphalt_8x1|PillarMiddle_Concrete|PillarBase)_C$/;
+  for (const b of lw.specialProperties.buildables) {
+    const typePath = b.typeReference.pathName;
+    const c = typePath.split(".").pop();
+    if (!want.test(c)) continue;
+    const recipe = b.instances[0]?.usedRecipe?.pathName;
+    const props = clone(f0.properties);
+    props.mBuiltWithRecipe.value = { levelName: "", pathName: recipe };
+    classes[c] = { typePath, buildRecipe: recipe, properties: props, specialProperties: { type: "EmptySpecialProperties" }, components: [] };
+  }
+}
 
 // ---- 5. blueprint header and config from a real 1.0 blueprint ----
 const sample = Parser.ParseBlueprintFiles("sample", buf("release-storage-mk2-blueprintmk2.sbp"), buf("release-storage-mk2-blueprintmk2.sbpcfg"));

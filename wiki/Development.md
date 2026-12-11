@@ -47,6 +47,8 @@ Node 20 or newer, no dependencies. The suites cover:
 | `js/rail.js` | Rail design: track pairs, blocks and signals, junction types, waiting bays |
 | `js/railview.js` | Draws tracks, junctions, stations, signals and trains |
 | `js/terrain.js` | Routes over the ground: A* on the terrain grid, height estimate |
+| `js/railkit.js` | Rail kit: corridor pieces laid out once, built as blueprints |
+| `js/kitview.js` | Rail kit pictures: 3D, top view, cross-section |
 | `js/savefile.js` | Reads a save into a summary: mined nodes, factories, railways, stations, unlocks |
 | `js/saveworker.js` | Web worker that parses a save off the main thread |
 | `js/icons.js` | Item and building pictures, with drawn fallbacks |

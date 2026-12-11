@@ -935,6 +935,14 @@
 "full": "https://satisfactory.wiki.gg/images/Hyper_Tube.png?dd2687",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Hyper_Tube.png/64px-Hyper_Tube.png?dd2687"
 },
+"bld:Hypertube Entrance": {
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Entrance.png?9cfe41",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Entrance.png/64px-Hypertube_Entrance.png?9cfe41"
+},
+"bld:Hypertube Support": {
+"full": "https://satisfactory.wiki.gg/images/Hypertube_Support.png?4e9ae3",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Support.png/64px-Hypertube_Support.png?4e9ae3"
+},
 "bld:Industrial Fluid Buffer": {
 "full": "https://satisfactory.wiki.gg/images/Industrial_Fluid_Buffer.png?55da92",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Industrial_Fluid_Buffer.png/64px-Industrial_Fluid_Buffer.png?55da92"
@@ -1030,6 +1038,10 @@
 "bld:Storage Container": {
 "full": "https://satisfactory.wiki.gg/images/Storage_Container.png?ab0f64",
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Storage_Container.png/64px-Storage_Container.png?ab0f64"
+},
+"bld:Street Light": {
+"full": "https://satisfactory.wiki.gg/images/Street_Light.png?5916b7",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Street_Light.png/64px-Street_Light.png?5916b7"
 },
 "bld:Tractor": {
 "full": "https://satisfactory.wiki.gg/images/Tractor.png?dca3af",
@@ -2161,11 +2173,18 @@
 "h": 512
 },
 {
-"title": "Entrance",
-"full": "https://satisfactory.wiki.gg/images/Hypertube_Entrance.png?9cfe41",
-"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Entrance.png/480px-Hypertube_Entrance.png?9cfe41",
-"w": 512,
-"h": 512
+"title": "Cannon formula",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_cannon_formula.png?7f9afc",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_cannon_formula.png/480px-Hypertube_cannon_formula.png?7f9afc",
+"w": 882,
+"h": 122
+},
+{
+"title": "Cannon graph",
+"full": "https://satisfactory.wiki.gg/images/Hypertube_cannon_graph.png?92ff16",
+"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_cannon_graph.png/480px-Hypertube_cannon_graph.png?92ff16",
+"w": 640,
+"h": 476
 },
 {
 "title": "Floor Hole",
@@ -2187,13 +2206,6 @@
 "thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Railgun.png/480px-Hypertube_Railgun.png?4b9b3b",
 "w": 1695,
 "h": 320
-},
-{
-"title": "Support",
-"full": "https://satisfactory.wiki.gg/images/Hypertube_Support.png?4e9ae3",
-"thumb": "https://satisfactory.wiki.gg/images/thumb/Hypertube_Support.png/480px-Hypertube_Support.png?4e9ae3",
-"w": 512,
-"h": 512
 },
 {
 "title": "Wall Hole",

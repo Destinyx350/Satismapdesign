@@ -37,6 +37,7 @@ LOGISTICS = [
     "Inverted Valve", "Empty Platform", "Empty Platform With Catwalk", "Truck Vehicle Path",
     "Resource Well Pressurizer", "Resource Well Extractor", "Blueprint Designer",
     "Blueprint Designer Mk.2", "Blueprint Designer Mk.3", "Radar Tower", "Hypertube",
+    "Street Light", "Hypertube Entrance", "Hypertube Support",
 ]
 
 # Extra screenshots per page: files named "<Page name>_<something>.jpg/png".

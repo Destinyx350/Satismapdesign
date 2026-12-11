@@ -23,6 +23,7 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
 | Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every recipe row: machines with recipe and clock set, splitter, merger and pipe-junction manifolds, belts and pipes at the right tier, power poles and wires, sized for your Blueprint Designer. Train station blueprints (station, platforms set to Load or Unload, track, storage) for every train route. Plus a 1:1 placement plan on foundations. |
 | Vehicles only | One switch moves every route beyond the factory yard to trains, trucks or drones (fluids by train or Fluid Truck, or packaged for drones), with railway length, cars and stations. |
+| Rail kit | Prebuilt corridor blueprints: double track on foundations with a hypertube, street lights, a power line and an optional street on top, as straights, curves (15° to 90°, left and right), a hypertube entrance and a bridge deck, each with a 3D picture, a top view and a cross-section. Plus picture guides for T junctions, interchanges, roundabouts, stations and signals. |
 | Routes over the ground | Railways and truck roads follow the terrain: around the sea, lakes and rivers, along gentle slopes, with bridges only where they save a long detour. |
 | Phones | A phone layout with Plan, Map and Details screens, bottom-sheet cards and large touch targets. |
 | Rail design | Railways drawn the way rail guides draw them: double track with trains keeping right, each signal block in its own colour, T junctions, four-way interchanges and roundabouts, path (P) and block (B) signals, extra track pairs where traffic needs them, waiting bays at busy stations, and moving trains. Click a junction for its layout and build steps. |
@@ -94,6 +95,8 @@ js/worldmine.js       world mining: outposts, hub, rail network, trains, drones
 js/rail.js            rail design: track pairs, signals, junctions, waiting bays
 js/railview.js        drawing tracks, junctions, signals and trains
 js/terrain.js         routes over the ground (A* on the terrain grid)
+js/railkit.js         rail kit pieces (layout and blueprints)
+js/kitview.js         rail kit pictures (3D, top view, cross-section)
 js/savefile.js        reading a save: mined nodes, factories, railways, unlocks
 js/saveworker.js      web worker that parses saves
 js/icons.js           item and building pictures (loaded from the wiki)

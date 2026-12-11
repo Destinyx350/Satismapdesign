@@ -14,6 +14,7 @@
 - [[Transport and Logistics]]
 - [[Logistics Build Guide]]
 - [[Blueprints]]
+- [[Rail Kit]]
 - [[World Mining]]
 - [[Platform Layout]]
 - [[Items and Machines]]

@@ -14,6 +14,8 @@ import { unlocksFromSchematics } from "./savefile.js";
 import { decodeTerrain, elevationGrid, routePath } from "./terrain.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL } from "./rail.js";
+import { kitPieces, layoutPiece, buildPiece, designerFor, pieceFileName, KIT_DEFAULTS } from "./railkit.js";
+import { drawIso, drawTop, drawSection } from "./kitview.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -684,6 +686,7 @@ async function downloadStations(btn, list = null, zipName = null) {
 function showView(v) {
   $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.view === v));
   $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
+  if (v === "railkit") renderRailKit();
   if (v === "planner") map.resize();
 }
 /* ---------- phone layout: one screen at a time ---------- */
@@ -779,6 +782,180 @@ function recipeSet() {
 }
 
 /* ---------- design ---------- */
+/* ---------- rail kit: prebuilt corridor pieces ---------- */
+let kitOpts = { ...KIT_DEFAULTS };
+let kitView = {}; // piece id -> "iso" | "top" | "section"
+
+function renderRailKit() {
+  const el = $("#railkit");
+  const pieces = kitPieces();
+  const groups = [...new Set(pieces.map((p) => p.group))];
+  const opt = (k, label) => `<label class="check"><input type="checkbox" data-kitopt="${k}" ${kitOpts[k] ? "checked" : ""}> ${label}</label>`;
+  el.innerHTML = `
+    <h1>Rail kit</h1>
+    <p class="lede">Prebuilt railway corridors to build 1:1 in game: double track on foundations, with a service lane carrying a hypertube for you to travel, street lights and a power line, and a street on top if you like. Place the pieces end to end to build a whole line.</p>
+    <div class="kitopts">
+      ${opt("street", "Street on top")}
+      ${opt("tube", "Hypertube")}
+      ${opt("lights", "Street lights")}
+      ${opt("power", "Power line")}
+      <button class="btn accent" id="kit-all">Download all ${pieces.length} pieces</button>
+    </div>
+    <p class="copy-msg" id="kit-msg" role="status"></p>
+    ${groups.map((g) => `<h2>${esc(g)}</h2><div class="kitgrid">${pieces.filter((p) => p.group === g).map((p) => kitCard(p)).join("")}</div>`).join("")}
+    <h2>Junctions and stations</h2>
+    <p class="hint-text" style="margin-top:0">Junctions need switches and signals, which a blueprint can't carry safely, so build these by hand where your corridor pieces meet. The pictures show where every track and signal goes, in the same colours as the map: orange runs towards the hub, blue away from it; <span class="sigdot p">P</span> is a path signal, <span class="sigdot b">B</span> a block signal.</p>
+    <div class="kitgrid">${JUNCTION_GUIDES.map((j) => `<figure class="kitcard"><canvas class="kitpic" data-jguide="${j.id}" height="230"></canvas><figcaption><b>${esc(j.name)}</b><ol class="build-steps small">${j.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></figcaption></figure>`).join("")}</div>
+    <h2>Building with the kit</h2>
+    <ul class="kitnotes">
+      <li>Every piece is 24 m wide: a service lane (8 m) and two tracks (8 m each). Pieces start and end square, so they line up end to end; turn by putting a curve between straights.</li>
+      <li>Trains keep right: on the map's colours, the orange track carries loaded trains towards the hub.</li>
+      <li>Each piece has one Power Pole Mk.2 feeding its lights. Run one power line from each pole to the next piece's pole, and one from your grid to the first.</li>
+      <li>The street sits 9 m above the deck: enough room for trains underneath. Foundations don't need support in Satisfactory, but you can add pillars for looks.</li>
+      <li>These blueprints are generated, not tested in game yet. Track and hypertube ends of neighbouring pieces should meet exactly; if one doesn't join, add a short piece of track or tube between them, and please <a href="${REPO}/discussions/categories/q-a" target="_blank" rel="noopener">tell us in Q&amp;A</a>.</li>
+    </ul>`;
+  $$("[data-kitopt]").forEach((c) => c.addEventListener("change", () => { kitOpts[c.dataset.kitopt] = c.checked; renderRailKit(); }));
+  $$("[data-kitview]").forEach((b) => b.addEventListener("click", () => { kitView[b.dataset.piece] = b.dataset.kitview; drawKitCards(); $$(`[data-piece="${b.dataset.piece}"][data-kitview]`).forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+  $$("[data-kitdl]").forEach((b) => b.addEventListener("click", () => downloadKit([pieces.find((p) => p.id === b.dataset.kitdl)], b)));
+  $("#kit-all").addEventListener("click", (e) => downloadKit(pieces, e.target));
+  requestAnimationFrame(drawKitCards);
+}
+
+function kitCard(p) {
+  const lay = layoutPiece(p, kitOpts);
+  const d = designerFor(lay);
+  const e = lay.extent;
+  const v = kitView[p.id] || "iso";
+  const c = lay.counts;
+  const n = (k) => c[k] || 0;
+  const parts = [
+    ["Build_Foundation_Concrete_8x4_C", "bld:Foundation 4m (FICSIT)", n("Build_Foundation_Concrete_8x4_C") + n("Build_Foundation_ConcretePolished_8x4_C") + n("Build_Foundation_8x1_01_C"), "foundations"],
+    ["Build_RailroadTrack_C", "bld:Railway", n("Build_RailroadTrack_C"), "tracks"],
+    ["Build_PipeHyper_C", "bld:Hypertube Support", n("Build_PipeHyperSupport_C"), "hypertube supports"],
+    ["Build_PipeHyperStart_C", "bld:Hypertube Entrance", n("Build_PipeHyperStart_C"), "hypertube entrance"],
+    ["Build_StreetLight_C", "bld:Street Light", n("Build_StreetLight_C"), "street lights"],
+    ["Build_PowerPoleMk2_C", "bld:Power Pole Mk.2", n("Build_PowerPoleMk2_C"), "power pole"],
+    ["Build_Foundation_Asphalt_8x1_C", "bld:Foundation 4m (FICSIT)", n("Build_Foundation_Asphalt_8x1_C"), "street tiles"],
+  ].filter((x) => x[2]);
+  return `<figure class="kitcard">
+    <canvas class="kitpic" data-kitpic="${p.id}" height="210" aria-label="${esc(p.name)}: ${v === "iso" ? "3D view" : v === "top" ? "top view" : "cross-section"}"></canvas>
+    <div class="kitviews" role="group" aria-label="Picture">
+      ${[["iso", "3D"], ["top", "Top"], ["section", "Section"]].map(([k, l]) => `<button class="tool" data-piece="${p.id}" data-kitview="${k}" aria-pressed="${v === k}">${l}</button>`).join("")}
+    </div>
+    <figcaption>
+      <b>${esc(p.name)}</b>
+      <small>${Math.round((e.maxX - e.minX) / 100)} × ${Math.round((e.maxY - e.minY) / 100)} m · ${p.shape === "curve" ? `radius ${p.radius / 100} m · ` : ""}${d ? DESIGNERS[d].name.replace("Blueprint Designer ", "Designer ") : "too big for a designer"}</small>
+      <div class="kitparts">${parts.map(([, ic, q, label]) => `<span title="${esc(label)}">${icon(ic, 20)}${q}</span>`).join("")}</div>
+      <button class="btn small" data-kitdl="${p.id}">Download blueprint</button>
+    </figcaption>
+  </figure>`;
+}
+
+function drawKitCards() {
+  for (const c of $$("[data-kitpic]")) {
+    const p = kitPieces().find((x) => x.id === c.dataset.kitpic);
+    const lay = layoutPiece(p, kitOpts);
+    const v = kitView[p.id] || "iso";
+    if (v === "iso") drawIso(c, lay, { cutaway: true });
+    else if (v === "top") drawTop(c, lay);
+    else drawSection(c, lay);
+  }
+  for (const c of $$("[data-jguide]")) drawJunctionGuide(c, c.dataset.jguide);
+}
+
+async function downloadKit(list, btn) {
+  if (!T) { $("#kit-msg").textContent = "Blueprint data is still loading. Try again in a moment."; return; }
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Building…";
+  try {
+    const { Parser } = await import("./vendor/satisfactory-file-parser.mjs");
+    const files = [];
+    for (const p of list) {
+      const lay = layoutPiece(p, kitOpts);
+      const mod = buildPiece(T, lay);
+      const name = pieceFileName(p, kitOpts);
+      const desc = `Satismapdesign rail kit: ${p.name}. Double track on foundations with a service lane (hypertube, street lights, power pole)${kitOpts.street && !p.bridge ? " and a street on top" : ""}. Place end to end; connect each power pole to the next.`;
+      const out = writeBlueprintFiles(Parser, toBlueprint(T, mod, name, desc));
+      files.push({ name: `${name}.sbp`, data: out.sbp }, { name: `${name}.sbpcfg`, data: out.sbpcfg });
+    }
+    const blob = new Blob([zip(files)], { type: "application/zip" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = list.length > 1 ? "Satismapdesign rail kit.zip" : `${pieceFileName(list[0], kitOpts)}.zip`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = "Downloaded";
+    $("#kit-msg").textContent = "Copy the .sbp and .sbpcfg files into your game's blueprints folder (see the Blueprints wiki page), then open the Blueprint Designer's list in game.";
+  } catch (err) {
+    btn.textContent = "Failed";
+    $("#kit-msg").textContent = `Could not build the blueprint: ${err.message}`;
+  } finally {
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1600);
+  }
+}
+
+/** Pictures and steps for the parts a blueprint can't carry: junctions, roundabouts, stations, signals. */
+const JUNCTION_GUIDES = [
+  { id: "T", name: "T junction", steps: [
+    "Stop the corridor pieces 60 m short of the junction on all three sides.",
+    "Lay the curves: every arriving track joins every other leaving track (6 curves).",
+    "Path signal (P) on each arriving track, block signal (B) on each leaving track. The green part is one block.",
+  ] },
+  { id: "cross", name: "Four-way interchange", steps: [
+    "Four corridors meet; keep 60 m clear around the centre.",
+    "12 curves: each way in to each other way out. Where curves cross, they cross flat.",
+    "Path signals on the 4 arriving tracks, block signals on the 4 leaving tracks.",
+  ] },
+  { id: "roundabout", name: "Roundabout (5 or more lines)", steps: [
+    "A one-way ring, about 70 m across, trains going anticlockwise.",
+    "Each line merges into the ring and splits off it just before.",
+    "Path signal before every merge, block signal after every split.",
+  ] },
+  { id: "station", name: "Station with waiting bay", steps: [
+    "The double track joins the station track with a crossover.",
+    "A waiting bay (a parallel track as long as a train) lets the next train wait off the main line.",
+    "Path signals into the station and the bay; block signals out of them.",
+  ] },
+  { id: "signals", name: "Signals on a straight", steps: [
+    "Block signals on both tracks at least one train length apart (200 m for 8 cars).",
+    "Signals stand on the right of the track they guard.",
+    "Shorter blocks let more trains follow each other; never shorter than a train.",
+  ] },
+];
+
+function drawJunctionGuide(canvas, id) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth || 300, H = canvas.clientHeight || 230;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#151b21"; ctx.fillRect(0, 0, W, H);
+  const S = railScale(0.55);
+  const C = { x: W / 2, y: H / 2 };
+  const R = Math.min(W, H) * 0.24;
+  const dir = (deg) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+  const lineOut = (u, key) => drawLine(ctx, C, { x: C.x + u.x * Math.max(W, H), y: C.y + u.y * Math.max(W, H) }, { ra: R, rb: 0, pairs: 1, blocks: 3, key, colourMode: "direction", inboundSign: -1 }, S);
+  if (id === "T" || id === "cross" || id === "roundabout") {
+    const angles = id === "T" ? [180, 0, 90] : id === "cross" ? [180, 0, 90, 270] : [180, 252, 324, 36, 108];
+    const legs = angles.map((a) => ({ u: dir(a), pairs: 1 }));
+    legs.forEach((l, i) => lineOut(l.u, `${id}${i}`));
+    const conn = [];
+    if (id !== "roundabout") for (let a = 0; a < legs.length; a++) for (let b = 0; b < legs.length; b++) if (a !== b) conn.push({ from: a, fromPair: 0, to: b, toPair: 0 });
+    drawJunction(ctx, C, legs, R, S, { conn, kind: id === "roundabout" ? "roundabout" : "cross" });
+  } else if (id === "station") {
+    const legs = [{ u: dir(180), pairs: 1 }, { u: dir(0), pairs: 1, station: true }];
+    lineOut(legs[0].u, "st");
+    drawRailStation(ctx, C, legs[1], R * 0.4, S, { length: 150, platforms: 4, bays: 1 });
+    drawJunction(ctx, C, legs, R * 0.4, S, { conn: [{ from: 0, fromPair: 0, to: 1, toPair: 0 }, { from: 1, fromPair: 0, to: 0, toPair: 0 }], kind: "cross" });
+  } else {
+    drawLine(ctx, { x: 10, y: C.y }, { x: W - 10, y: C.y }, { ra: 0, rb: 0, pairs: 1, blocks: 4, key: "sig", colourMode: "direction", inboundSign: -1 }, S);
+    ctx.fillStyle = "#cfd6dc"; ctx.font = "600 11px Barlow, sans-serif"; ctx.textAlign = "center";
+    for (let k = 0; k < 4; k++) ctx.fillText(`block ${k + 1}`, 10 + ((W - 20) * (k + 0.5)) / 4, C.y - 26);
+    ctx.fillText("≥ one train length (200 m)", W / 2, C.y + 40);
+    ctx.textAlign = "left";
+  }
+}
+
 /* ---------- several factories ---------- */
 function activeFactory() {
   return Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]));

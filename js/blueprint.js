@@ -568,3 +568,6 @@ export function placementPlan(data, bps, { maxSide = 160, moduleGap = 2, rowGap 
   const side = Math.ceil(need / 8) * 8;
   return { side, floors, foundations: (side / 8) ** 2 * floors.length };
 }
+
+/** The blueprint builder, for other generators (the rail kit). */
+export { Builder };
