@@ -1,0 +1,19 @@
+title: "Idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should Satismapdesign do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it helps
+      description: What would it let you build or plan that you can't now?
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A share link, a screenshot, or how another tool does it.

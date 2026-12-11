@@ -13,10 +13,15 @@
 - [[Logistics Build Guide]]
 - [[Blueprints]]
 - [[World Mining]]
-- [[World Mining]]
 - [[Platform Layout]]
 - [[Items and Machines]]
 - [[Formulas and Assumptions]]
+
+**Community**
+- [Discussions](https://github.com/Destinyx350/Satismapdesign/discussions)
+- [Show and tell](https://github.com/Destinyx350/Satismapdesign/discussions/categories/show-and-tell)
+- [Q&A](https://github.com/Destinyx350/Satismapdesign/discussions/categories/q-a)
+- [Ideas](https://github.com/Destinyx350/Satismapdesign/discussions/categories/ideas)
 
 **Project**
 - [[Game Data]]

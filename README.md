@@ -39,6 +39,16 @@ Open the live site. No account or install is needed. Everything is saved in your
 
 See the [Getting started](https://github.com/Destinyx350/Satismapdesign/wiki/Getting-Started) page in the wiki for details.
 
+## Community
+
+Questions, ideas and shared designs live in [GitHub Discussions](https://github.com/Destinyx350/Satismapdesign/discussions):
+
+- **[Show and tell](https://github.com/Destinyx350/Satismapdesign/discussions/categories/show-and-tell)**: post your factories and world-mining plans. The **Share on GitHub** button in the planner's Summary and World tabs fills the post in for you, with a link that opens your exact plan.
+- **[Q&A](https://github.com/Destinyx350/Satismapdesign/discussions/categories/q-a)**: ask how something works, or report a blueprint that doesn't load in game.
+- **[Ideas](https://github.com/Destinyx350/Satismapdesign/discussions/categories/ideas)**: suggest what Satismapdesign should do next.
+
+Each category has a short form, so posts come with the details needed to help.
+
 ## Run it locally
 
 It is a static site with no build step.

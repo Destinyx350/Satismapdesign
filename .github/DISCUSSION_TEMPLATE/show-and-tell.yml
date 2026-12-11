@@ -1,0 +1,33 @@
+title: "Factory: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Show a factory or world-mining plan you made with [Satismapdesign](https://destinyx350.github.io/Satismapdesign/), or how you built it in game.
+        Tip: the **Share on GitHub** button in the planner fills this in for you.
+  - type: input
+    id: link
+    attributes:
+      label: Share link
+      description: "In the planner: Summary → Copy share link (or World → Copy share link). Anyone can open your exact plan with it."
+      placeholder: https://destinyx350.github.io/Satismapdesign/#plan=...
+  - type: textarea
+    id: design
+    attributes:
+      label: What it makes
+      description: Targets, machines, power, transport. The planner's text is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag pictures of the map or your in-game build here.
+  - type: dropdown
+    id: blueprints
+    attributes:
+      label: Did you use the generated blueprints?
+      options:
+        - "Yes, they worked"
+        - "Yes, with problems (please describe)"
+        - "No"

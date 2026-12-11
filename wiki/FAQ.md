@@ -26,3 +26,7 @@ The Items and Machines pages show the maxed-out numbers with Somersloops. The pr
 
 **Where is my data stored?**
 In your browser only (localStorage and IndexedDB). Use **Copy share link** or **Download plan** to keep or share it.
+
+## Where do I ask a question or share my factory?
+
+In [GitHub Discussions](https://github.com/Destinyx350/Satismapdesign/discussions). Use **Q&A** for questions and blueprint problems, **Ideas** for suggestions, and **Show and tell** for your designs. In the planner, **Share on GitHub** (Summary or World tab) opens a Show and tell post with your plan's link already filled in. The **Community** link at the top of the site goes straight there.

@@ -544,3 +544,9 @@ body.world .factory-only { display: none !important; }
 .jlegend .jg { display: inline-block; width: 16px; height: 6px; border-radius: 2px; background: #3ddc47; }
 .build-steps.small { font-size: 12.5px; padding-left: 18px; margin: 6px 0; }
 .build-steps.small li { margin: 3px 0; }
+
+/* header link to GitHub Discussions */
+.toplink { margin-left: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font: 600 14px var(--cond); white-space: nowrap; }
+.toplink:hover, .toplink:focus-visible { border-color: var(--accent); color: var(--accent); }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 700px) { .toplink { margin-left: auto; } }

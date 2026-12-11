@@ -17,6 +17,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const STORE = "satismapdesign-v1";
+const REPO = "https://github.com/Destinyx350/Satismapdesign";
 const QUICK = ["Desc_IronPlateReinforced_C", "Desc_ModularFrame_C", "Desc_Rotor_C", "Desc_Motor_C", "Desc_Computer_C", "Desc_ModularFrameHeavy_C", "Desc_Plastic_C", "Desc_MotorLightweight_C"];
 
 let data;
@@ -83,6 +84,34 @@ function load() {
     } catch { /* bad link */ }
   }
 }
+/** A link that opens a new GitHub discussion with fields filled in. */
+function discussionUrl(category, title, fields = {}) {
+  const q = new URLSearchParams({ category, title });
+  for (const [k, v] of Object.entries(fields)) if (v) q.set(k, v);
+  return `${REPO}/discussions/new?${q.toString()}`;
+}
+
+/** Share the current plan in Discussions (Show and tell). */
+function shareDiscussionUrl() {
+  let link = shareLink();
+  if (link.length > 5000) link = ""; // too long for a URL: paste it by hand
+  let title, design;
+  if (state.planMode === "world" && worldPlan) {
+    const c = worldPlan.counts;
+    title = `World mining: ${c.nodes} nodes to ${worldPlan.hubName}`;
+    design = [`${c.nodes} nodes in ${c.outposts} outposts, by ${[state.world.train && "train", state.world.drone && "drone"].filter(Boolean).join(" and ")}.`,
+      `Arriving: ${Object.entries(worldPlan.resources).map(([r, v]) => `${fmt(v)}/min ${itemName(data, r)}`).join(", ")}.`,
+      `${c.trains} trains, ${c.freightCars + c.fluidCars} freight cars, ${c.drones} drones, ${(worldPlan.network.doubleTrack / 1000).toFixed(1)} km of track${worldPlan.network.rail ? `, ${worldPlan.network.rail.pathSignals} path and ${worldPlan.network.rail.blockSignals} block signals` : ""}.`].join("\n");
+  } else if (plan && lg) {
+    const machines = plan.steps.reduce((a, x) => a + x.count, 0);
+    title = `Factory: ${Object.entries(plan.targets).map(([i, r]) => `${fmt(r)} ${itemName(data, i)}/min`).join(", ")}`;
+    design = [`Makes ${Object.entries(plan.targets).map(([i, r]) => `${fmt(r)}/min ${itemName(data, i)}`).join(", ")}.`,
+      `${machines} machines, ${fmt(lg.power.total)} MW, ${lg.routes.length} routes (${[...new Set(lg.routes.map((r) => modeName(r.chosen || r.best.mode)))].join(", ") || "all on site"}).`,
+      `Site x ${Math.round(lg.site.x)}, y ${Math.round(lg.site.y)} m. Game data ${data.version}.`].join("\n");
+  } else return discussionUrl("show-and-tell", "Factory: ");
+  return discussionUrl("show-and-tell", title, { link, design, body: `${link ? `Plan: ${link}\n\n` : ""}${design}` });
+}
+
 function fixWorldState() {
   state.world = { ...JSON.parse(JSON.stringify(WORLD_DEFAULT)), ...(state.world || {}) };
   state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
@@ -510,6 +539,10 @@ function renderWorld() {
     ${worldCostHtml(w)}
     ${w.network.rail ? railSectionHtml(w) : ""}
     <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route), laid as double track so trains pass both ways, with more track pairs where one pair can't carry the traffic. Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns, with waiting bays in front of the station.</p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="w-copy-link">Copy share link</button>
+      <a class="btn" href="${esc(shareDiscussionUrl())}" target="_blank" rel="noopener" title="Post this plan in Show and tell on GitHub Discussions">Share on GitHub</a>
+    </div>
     <h3>Station blueprints</h3>
     ${T ? (variants.length ? `<p class="hint-text" style="margin-top:0">${variants.length} different station layouts cover all ${c.trainStations} stations. Each has the Train Station, its platforms (set to Load or Unload) with their track, and an Industrial Storage Container belted to every freight platform.</p>
       <p><button class="btn accent small" id="w-bp-all">Download all ${variants.length} station blueprints</button></p>
@@ -524,6 +557,9 @@ function renderWorld() {
         : `<p>${o.drones} drone${o.drones > 1 ? "s" : ""}: port "${esc(o.names.load)} n" here and "${esc(o.names.unload)} n" at ${esc(w.hubName)}; round trip about ${Math.round(o.trip)} s${o.packaged ? "; fluids travel packaged" : ""}. Feed Batteries into the outpost ports.</p>`}
     </details>`).join("")}`;
   $("#w-bp-all")?.addEventListener("click", (e) => downloadStations(e.target));
+  $("#w-copy-link")?.addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { e.target.textContent = "Your browser blocked the clipboard"; }
+  });
   if (!$("#sub-world").hidden) drawWorldCanvases();
 }
 function railSectionHtml(w) {
@@ -813,7 +849,9 @@ function renderSummary() {
     <div class="row" style="margin-top:14px">
       <button class="btn" id="copy-link">Copy share link</button>
       <button class="btn" id="export-plan">Download plan (JSON)</button>
-    </div>`;
+      <a class="btn" href="${esc(shareDiscussionUrl())}" target="_blank" rel="noopener" title="Post this plan in Show and tell on GitHub Discussions">Share on GitHub</a>
+    </div>
+    <p class="fine">Questions or ideas? <a href="${REPO}/discussions" target="_blank" rel="noopener">Join the discussions</a>.</p>`;
   $("#auto-site")?.addEventListener("click", () => { state.autoSite = true; save(); design({ frame: true }); });
   $("#copy-link").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { e.target.textContent = "Your browser blocked the clipboard"; }
@@ -1149,7 +1187,7 @@ function renderPlatform() {
       <li>Join neighbouring modules with a 2 m belt on every belt line, and wire the first or last power pole of each module to your grid.</li>
       <li>Feed each row's west input belts from the storage buffers named in the Logistics tab; send the east output belts to the next row or to product storage.</li>
     </ol>
-    <p class="fine">Blueprints are written in the game's 1.0 format, which later versions also load. They contain machines with recipes and clock speeds set, splitters, mergers, belts, Power Pole Mk.2s and power lines; no foundations, so they snap onto your floor. Generated files are not checked in game by this site: if one fails to load, please report it.</p>`;
+    <p class="fine">Blueprints are written in the game's 1.0 format, which later versions also load. They contain machines with recipes and clock speeds set, splitters, mergers, belts, Power Pole Mk.2s and power lines; no foundations, so they snap onto your floor. Generated files are not checked in game by this site: if one fails to load, please <a href="${esc(discussionUrl("q-a", "Blueprint problem: ", { area: "Blueprints", link: shareLink().length <= 5000 ? shareLink() : "" }))}" target="_blank" rel="noopener">report it in Q&amp;A</a>.</p>`;
   $("#designer").addEventListener("change", (e) => { state.designer = e.target.value; save(); computeBlueprints(); renderPlatform(); updateMap(); });
   $("#bp-all").addEventListener("click", (e) => downloadBlueprints(ok.flatMap((b) => b.variants.map((v) => [b, v])), `${state.factoryName || "HQ"} blueprints.zip`, e.target, factoryStations()));
   el.querySelectorAll("[data-bp]").forEach((btn) => btn.addEventListener("click", () => {

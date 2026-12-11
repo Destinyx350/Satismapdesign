@@ -21,3 +21,7 @@ Satismapdesign plans a Satisfactory 1.2 factory from start to finish. You say wh
 - [[Game Data]]: where the data comes from and how to update it
 - [[Development]]: running locally, tests and project structure
 - [[FAQ]]
+
+## Community
+
+Share your designs, ask questions and suggest features in [Discussions](https://github.com/Destinyx350/Satismapdesign/discussions).

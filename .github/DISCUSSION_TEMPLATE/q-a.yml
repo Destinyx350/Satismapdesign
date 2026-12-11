@@ -1,0 +1,34 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about Satismapdesign or about building what it planned. Check the [wiki](https://github.com/Destinyx350/Satismapdesign/wiki) and its [FAQ](https://github.com/Destinyx350/Satismapdesign/wiki/FAQ) first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Share link (if it is about a plan)
+      description: "Summary → Copy share link."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Production planner
+        - Map and nodes
+        - Logistics and trains
+        - Blueprints
+        - World mining
+        - Items and machines
+        - AI advisor
+        - Something else
+  - type: input
+    id: game
+    attributes:
+      label: Game version
+      placeholder: "1.2"
