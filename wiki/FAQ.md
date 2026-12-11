@@ -30,3 +30,11 @@ In your browser only (localStorage and IndexedDB). Use **Copy share link** or **
 ## Where do I ask a question or share my factory?
 
 In [GitHub Discussions](https://github.com/Destinyx350/Satismapdesign/discussions). Use **Q&A** for questions and blueprint problems, **Ideas** for suggestions, and **Show and tell** for your designs. In the planner, **Share on GitHub** (Summary or World tab) opens a Show and tell post with your plan's link already filled in. The **Community** link at the top of the site goes straight there.
+
+## Can it use my own save?
+
+Yes. Load your `.sav` under **Your save** in the left panel. The planner skips nodes you already mine, can copy your unlocks, and shows your factories, railways and stations. The file never leaves your browser. See [[Loading Your Save]].
+
+## Does it work on a phone?
+
+Yes. On a narrow screen the planner switches to three screens, Plan, Map and Details, with a bar at the bottom.

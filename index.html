@@ -85,6 +85,14 @@
             </details>
           </div>
           <div id="factory-inputs">
+          <div class="factorybar">
+            <div class="fchips" id="fchips" role="tablist" aria-label="Your factories"></div>
+            <div class="frow2">
+              <label class="fname">Name <input id="f-name" maxlength="16" title="Used in every station and container name"></label>
+              <button type="button" class="btn small" id="f-add">+ New factory</button>
+            </div>
+            <div id="f-source"></div>
+          </div>
           <h2>What do you want to make?</h2>
           <div id="targets" class="targets"></div>
 
@@ -299,6 +307,8 @@
         <p>Switch the planner to <em>World mining</em> to bring the ore, oil and nitrogen nodes you choose (by resource and purity, by clicking them or with <em>Box select</em>, or simply all of them) to one hub, using trains, drones or both. You get the rail network, every station, train and drone, station blueprints, and the parts to craft for it all.</p>
         <h2>Max-out numbers</h2>
         <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
+        <h2>Your save and several factories</h2>
+        <p>Under <em>Your save</em>, load a <code>.sav</code> file: the planner skips the nodes you already mine, can copy your unlocks, and shows your factories, railways and stations in purple. The file is read in your browser and never uploaded. With <em>+ New factory</em> you can plan more factories in the same world; they never share a node, and a factory can take its ores and oil straight from a world-mining hub.</p>
         <h2>Community</h2>
         <p>Satismapdesign has a home on <a href="https://github.com/Destinyx350/Satismapdesign/discussions" target="_blank" rel="noopener">GitHub Discussions</a>:</p>
         <ul>

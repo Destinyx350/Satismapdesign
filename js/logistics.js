@@ -322,7 +322,21 @@ export function planLogistics(data, plan, cfg) {
   const tech = cfg.tech || { truck: true, train: true, drone: true };
   const opts = { minerTier: cfg.minerTier ?? 3, maxClock: cfg.maxClock ?? MAX_CLOCK };
   const needs = { ...plan.raw };
-  const site = cfg.site && !cfg.autoSite ? cfg.site : bestSite(data, needs, nodes, opts);
+  // Raw resources delivered by a world-mining hub come first; nodes only cover the rest.
+  const supplied = {};
+  if (cfg.supply) {
+    for (const [res, need] of Object.entries(needs)) {
+      const take = Math.min(need, cfg.supply.items[res] || 0);
+      if (take > 1e-9) {
+        supplied[res] = take;
+        needs[res] = need - take;
+        if (needs[res] <= 1e-6) delete needs[res];
+      }
+    }
+  }
+  const site = cfg.site && !cfg.autoSite ? cfg.site
+    : cfg.supply ? { x: Math.round(cfg.supply.at.x + 300), y: Math.round(cfg.supply.at.y) } // right beside the hub yard
+    : bestSite(data, needs, nodes, opts);
   const { extraction, shortages } = assignNodes(data, needs, nodes, site, opts);
   const outposts = buildOutposts(extraction, cfg.outpostRadius ?? 250, site);
 
@@ -341,6 +355,7 @@ export function planLogistics(data, plan, cfg) {
 
   return {
     site,
+    supply: cfg.supply ? { name: cfg.supply.name, at: cfg.supply.at, items: supplied, distance: dist(cfg.supply.at, site) } : null,
     extraction,
     shortages,
     outposts,

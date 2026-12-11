@@ -31,6 +31,10 @@ Everything on the map can be clicked. **Hover** anything for a one-line summary;
 | A rail junction | Its type (T junction, four-way interchange, roundabout, branch junction, hub yard), a drawing of its tracks and signals, waiting bays, build steps | Zoom in |
 | The hub | Everything arriving, stations, platforms, drone ports | All station blueprints, move the hub |
 
+If you loaded your save (see [[Loading Your Save]]), your factories, railways and named stations are drawn in purple; click a factory for its machines and recipes. Other factories you planned are drawn in their own colour (see [[Several Factories]]).
+
+On a phone, the planner has three screens, **Plan**, **Map** and **Details**, switched by the bar at the bottom. Designing jumps to the map, and cards open as sheets from the bottom.
+
 Tools at the top of the map:
 
 - **Select**: click for details, drag to pan.

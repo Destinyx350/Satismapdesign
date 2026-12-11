@@ -58,7 +58,13 @@ const state = {
   world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null, sel: { mode: "filter", resources: null, purities: null, off: [], on: [] } },
   mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true },
   saveOpts: { avoidUsed: true, show: true },
+  source: "nodes",        // the active factory's raw resources: "nodes" or "hub" (a world-mining hub)
+  factories: [],          // every factory; the active one is mirrored in the fields above
+  active: 0,
 };
+const FACTORY_FIELDS = ["targets", "site", "autoSite", "routeOverrides", "factoryName", "source"];
+const FACTORY_COLOURS = ["#ffb547", "#4cd08a", "#e056c9", "#3ec1d3", "#f28c28", "#c9a0ff", "#ff8fa3", "#9ad14f"];
+let others = []; // plans of the factories that are not being edited: { i, name, colour, plan, lg }
 const SAVE_STORE = "satismapdesign-save-v1";
 let terrain = null;     // { grid, elev } for routing railways and roads over the ground
 let saveSummary = null; // summary of the player's own save, see js/savefile.js
@@ -124,6 +130,12 @@ function fixWorldState() {
   state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
   state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, ...(state.mapOpts || {}) };
   state.saveOpts = { avoidUsed: true, show: true, ...(state.saveOpts || {}) };
+  if (!Array.isArray(state.factories) || !state.factories.length) {
+    state.factories = [Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]))];
+    state.active = 0;
+  }
+  state.active = Math.min(Math.max(0, state.active | 0), state.factories.length - 1);
+  if (!state.source) state.source = "nodes";
 }
 
 function shareLink() {
@@ -178,6 +190,7 @@ async function boot() {
   bindMapStyle();
   bindSearch();
   bindSave();
+  bindFactoryBar();
   if (new URLSearchParams(location.search).has("debug")) window.smd = { map, state, get lg() { return lg; }, get worldPlan() { return worldPlan; } };
 
   bindInputs();
@@ -766,10 +779,139 @@ function recipeSet() {
 }
 
 /* ---------- design ---------- */
+/* ---------- several factories ---------- */
+function activeFactory() {
+  return Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]));
+}
+function storeActive() {
+  state.factories[state.active] = activeFactory();
+}
+function factoryColour(i) { return FACTORY_COLOURS[i % FACTORY_COLOURS.length]; }
+
+/** A world-mining plan in the background, for factories that take their resources from its hub. */
+function ensureWorldPlan() {
+  if (worldPlan) return worldPlan;
+  const picked = worldNodesPicked();
+  if (!picked.length) return null;
+  worldPlan = planWorldMining(data, picked, { terrain, modes: { train: state.world.train, drone: state.world.drone }, hub: hubPoint(), minerTier: state.minerTier, maxClock: state.maxClock, hubName: state.world.hubName });
+  return worldPlan;
+}
+
+/** Nodes and hub supply one factory may use, given what the factories before it took. */
+function factoryInputs(f, reserved, budget) {
+  const hub = f.source === "hub" ? ensureWorldPlan() : null;
+  const worldMined = hub ? new Set(hub.extraction.map((e) => e.node.id)) : null;
+  return {
+    nodes: plannableNodes().filter((n) => !reserved.has(n.id) && !(worldMined && worldMined.has(n.id))),
+    supply: hub ? { name: hub.hubName, at: hub.hub, items: budget } : null,
+  };
+}
+function reserve(l, reserved, budget) {
+  for (const e of l.extraction) reserved.add(e.node.id);
+  for (const [r, v] of Object.entries(l.supply?.items || {})) budget[r] = Math.max(0, (budget[r] || 0) - v);
+}
+
+/** Plan a factory that isn't being edited (for the map and to reserve its nodes). */
+function planOther(i, reserved, budget) {
+  const f = state.factories[i];
+  if (!f?.targets?.length) return;
+  const res = solvePlan(data, { targets: Object.fromEntries(f.targets.map((t) => [t.item, t.rate])), recipes: recipeSet(), mode: state.mode });
+  if (!res.ok) return;
+  const inp = factoryInputs(f, reserved, budget);
+  const l = planLogistics(data, res, { nodes: inp.nodes, supply: inp.supply, site: f.site, autoSite: f.autoSite || !f.site, minerTier: state.minerTier, maxClock: state.maxClock, tech: state.tech });
+  if (f.autoSite || !f.site) f.site = l.site;
+  if (terrain) for (const r of l.routes) if (r.distance > 150) r.route = routePath(terrain.grid, terrain.elev, r.fromXY, r.toXY);
+  for (const r of l.routes) if (f.routeOverrides?.[r.from] && r.options.some((o) => o.mode === f.routeOverrides[r.from])) r.chosen = f.routeOverrides[r.from];
+  reserve(l, reserved, budget);
+  others.push({ i, name: f.factoryName || `Factory ${i + 1}`, colour: factoryColour(i), plan: res, lg: l });
+}
+
+function renderFactoryBar() {
+  storeActive();
+  $("#fchips").innerHTML = state.factories.map((f, i) => `<button type="button" role="tab" class="fchip" data-f="${i}" aria-selected="${i === state.active}" style="--fc:${factoryColour(i)}">
+      <i class="fdot"></i><span>${esc(f.factoryName || `Factory ${i + 1}`)}</span>${(f.targets || []).slice(0, 3).map((t) => icon(t.item, 18)).join("")}
+      ${i === state.active && state.factories.length > 1 ? `<span class="fdel" data-fdel="${i}" role="button" title="Delete this factory" aria-label="Delete ${esc(f.factoryName || "factory")}">×</span>` : ""}
+    </button>`).join("");
+  $("#f-name").value = state.factoryName || "HQ";
+  const hubReady = !!(worldPlan || worldNodesPicked().length);
+  $("#f-source").innerHTML = `<p class="fsrc-h">Raw resources from</p>
+    <div class="seg seg2" role="radiogroup" aria-label="Where raw resources come from">
+      <label><input type="radio" name="fsource" value="nodes" ${state.source !== "hub" ? "checked" : ""}><span>Nodes on the map</span></label>
+      <label title="${hubReady ? "" : "Plan world mining first"}"><input type="radio" name="fsource" value="hub" ${state.source === "hub" ? "checked" : ""} ${hubReady ? "" : "disabled"}><span>World-mining hub</span></label>
+    </div>
+    ${state.source === "hub" ? `<p class="hint-text">Built beside ${esc(state.world.hubName)}: ores and oil come from the hub's trains and drones; only what the hub doesn't bring comes from other nodes.</p>` : ""}`;
+  $$("#fchips [data-f]").forEach((b) => b.addEventListener("click", (e) => {
+    if (e.target.closest("[data-fdel]")) return;
+    switchFactory(+b.dataset.f);
+  }));
+  $("#fchips [data-fdel]")?.addEventListener("click", (e) => {
+    const el = e.target;
+    if (el.dataset.armed !== "1") { el.dataset.armed = "1"; el.textContent = "Delete?"; el.classList.add("armed"); return; }
+    deleteFactory(+el.dataset.fdel);
+  });
+  $$('input[name="fsource"]').forEach((r) => r.addEventListener("change", () => {
+    state.source = r.value;
+    if (r.value === "hub") { state.autoSite = true; ensureWorldPlan(); }
+    save(); renderFactoryBar();
+    if (state.targets.length) design({ frame: true }); else updateMap();
+  }));
+}
+
+function bindFactoryBar() {
+  $("#f-add").addEventListener("click", () => {
+    storeActive();
+    const n = state.factories.length + 1;
+    state.factories.push({ targets: [], site: null, autoSite: true, routeOverrides: {}, factoryName: `F${n}`, source: "nodes" });
+    switchFactory(state.factories.length - 1);
+  });
+  $("#f-name").addEventListener("change", (e) => {
+    state.factoryName = e.target.value.trim() || `F${state.active + 1}`;
+    save(); renderFactoryBar();
+    if (lg) renderTransport();
+  });
+  renderFactoryBar();
+}
+
+function switchFactory(i) {
+  if (i === state.active) return;
+  storeActive();
+  state.active = i;
+  Object.assign(state, JSON.parse(JSON.stringify(state.factories[i])));
+  state.routeOverrides ||= {};
+  plan = null; lg = null; bp = null; guide = null; aiAdvice = null;
+  closePopup();
+  save();
+  renderFactoryBar(); renderTargets(); renderQuick();
+  if (state.targets.length) design({ frame: true });
+  else { design(); renderSummaryEmpty(); }
+  flash(`Editing ${state.factoryName || `factory ${i + 1}`}.`);
+}
+
+function deleteFactory(i) {
+  if (state.factories.length < 2) return;
+  state.factories.splice(i, 1);
+  state.active = Math.max(0, Math.min(i, state.factories.length - 1));
+  Object.assign(state, JSON.parse(JSON.stringify(state.factories[state.active])));
+  plan = null; lg = null; bp = null;
+  save();
+  renderFactoryBar(); renderTargets(); renderQuick();
+  if (state.targets.length) design({ frame: true }); else { design(); renderSummaryEmpty(); }
+}
+
 function design({ frame = false } = {}) {
+  // factories listed before this one take their nodes first; those after it plan around it
+  storeActive();
+  others = [];
+  const reserved = new Set();
+  const budget = worldPlan ? { ...worldPlan.resources } : {};
+  for (let i = 0; i < state.active; i++) planOther(i, reserved, budget);
+  const after = () => { for (let i = state.active + 1; i < state.factories.length; i++) planOther(i, reserved, budget); };
   if (!state.targets.length) {
+    after();
+    plan = null; lg = null;
     showSub("summary");
-    $("#sub-summary").innerHTML = '<p class="warn">Add at least one item to make first.</p>';
+    $("#sub-summary").innerHTML = state.factories.length > 1 ? '<p class="hint-text">Add what this factory should make and press <strong>Design my factory</strong>. Your other factories stay on the map.</p>' : '<p class="warn">Add at least one item to make first.</p>';
+    updateMap();
     return;
   }
   state.hintSeen = true;
@@ -787,8 +929,10 @@ function design({ frame = false } = {}) {
     return;
   }
   plan = result;
+  const inputs = factoryInputs(state, reserved, budget);
   lg = planLogistics(data, plan, {
-    nodes: plannableNodes(),
+    nodes: inputs.nodes,
+    supply: inputs.supply,
     site: state.site,
     autoSite: state.autoSite || !state.site,
     minerTier: state.minerTier,
@@ -798,6 +942,10 @@ function design({ frame = false } = {}) {
   for (const r of lg.routes) if (state.routeOverrides[r.from] && r.options.some((o) => o.mode === state.routeOverrides[r.from])) r.chosen = state.routeOverrides[r.from];
   routeLogistics();
   if (state.autoSite || !state.site) state.site = lg.site;
+  reserve(lg, reserved, budget);
+  after();
+  storeActive();
+  renderFactoryBar();
   save();
   floor = 0;
   openRoute = null;
@@ -830,7 +978,9 @@ function showDesignCard(instant = false) {
   const modules = bp ? bp.bps.filter((b) => b.ok).reduce((s, b) => s + b.counts.length, 0) : 0;
   const steps = [
     [0.02, `${plan.steps.length} recipes chosen, ${machines} machines, ${fmt(lg.power.total)} MW`],
-    [0.22, `${lg.extraction.length} nodes picked in ${lg.outposts.length} outpost${lg.outposts.length === 1 ? "" : "s"}`],
+    [0.22, lg.supply && Object.keys(lg.supply.items).length
+      ? `${Object.keys(lg.supply.items).length} resource${Object.keys(lg.supply.items).length > 1 ? "s" : ""} from ${lg.supply.name}${lg.extraction.length ? `, ${lg.extraction.length} more nodes` : ""}`
+      : `${lg.extraction.length} nodes picked in ${lg.outposts.length} outpost${lg.outposts.length === 1 ? "" : "s"}`],
     [0.5, `${lg.routes.length} route${lg.routes.length === 1 ? "" : "s"} planned: ${modeText}`],
     [0.8, `Factory placed: ${bp ? `${bp.placement.floors.length} floor${bp.placement.floors.length > 1 ? "s" : ""} of ${bp.placement.side} m, ${modules} blueprint modules` : `${lg.platform.side} m platform`}`],
     [0.95, stations ? `${stations} station${stations === 1 ? "" : "s"} and ports named` : "No stations needed: everything arrives by belt or pipe"],
@@ -870,7 +1020,10 @@ function renderSummary() {
     ${raw.map(([r, v]) => {
       const nodes = lg.extraction.filter((e) => e.resource === r).length;
       const lim = data.resources[r].limit;
-      const where = r === "Desc_Water_C" ? `${lg.water.extractors} water extractor${lg.water.extractors > 1 ? "s" : ""}` : `${nodes} node${nodes === 1 ? "" : "s"}`;
+      const fromHub = lg.supply?.items[r] || 0;
+      const where = r === "Desc_Water_C" ? `${lg.water.extractors} water extractor${lg.water.extractors > 1 ? "s" : ""}`
+        : fromHub ? `${fmt(fromHub)}/min from ${esc(lg.supply.name)}${nodes ? `, rest from ${nodes} node${nodes === 1 ? "" : "s"}` : ""}`
+        : `${nodes} node${nodes === 1 ? "" : "s"}`;
       return `<div class="res-row">${icon(r, 28)}<span>${esc(itemName(data, r))}<br><small class="fine">${where}${lim < 1e12 ? `, ${((v / lim) * 100).toFixed(1)}% of the world` : ""}</small></span>
         <span class="num">${fmt(v)}<small>${data.items[r].liquid ? "m³" : ""}/min</small></span><span class="bar"><i style="width:${(v / maxRaw) * 100}%"></i></span></div>`;
     }).join("")}
@@ -883,6 +1036,11 @@ function renderSummary() {
       <tr><td><strong>Total</strong></td><td class="num"><strong>${fmt(lg.power.total)} MW</strong></td></tr>
     </tbody></table>
     <p class="hint-text">Covered by ${gens}.</p>
+    ${lg.supply && Object.keys(lg.supply.items).length ? `<h3>From ${esc(lg.supply.name)}</h3>
+      ${Object.entries(lg.supply.items).map(([r, v]) => `<div class="res-row">${icon(r, 28)}<span>${esc(itemName(data, r))}<br><small class="fine">delivered by the world-mining hub</small></span><span class="num">${fmt(v)}<small>/min</small></span></div>`).join("")}
+      <p class="fine">The factory stands ${fmt(lg.supply.distance)} m from ${esc(lg.supply.name)}: belt the hub's unload buffers straight into its input manifolds.</p>` : ""}
+    ${others.length ? `<h3>Your other factories</h3>${others.map((o) => `<button class="route-row" data-ofactory="${o.i}"><i class="mode-dot" style="background:${o.colour}"></i><b>${esc(o.name)}</b><span>${Object.entries(o.plan.targets).map(([i, r]) => `${fmt(r)}/min ${esc(itemName(data, i))}`).join(", ")}</span><small>${o.lg.extraction.length} nodes</small></button>`).join("")}
+      <p class="fine">Factories are planned in list order: each one only uses nodes the ones before it left free.</p>` : ""}
     <h3>Factory site</h3>
     <p>x ${Math.round(lg.site.x)} m, y ${Math.round(lg.site.y)} m. ${state.autoSite ? "Placed where total hauling is shortest." : "Placed by you."}
     ${state.autoSite ? "" : '<button class="link" id="auto-site">Let the planner place it</button>'}</p>
@@ -893,6 +1051,7 @@ function renderSummary() {
     </div>
     <p class="fine">Questions or ideas? <a href="${REPO}/discussions" target="_blank" rel="noopener">Join the discussions</a>.</p>`;
   $("#auto-site")?.addEventListener("click", () => { state.autoSite = true; save(); design({ frame: true }); });
+  $$("[data-ofactory]").forEach((b) => b.addEventListener("click", () => switchFactory(+b.dataset.ofactory)));
   $("#copy-link").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(shareLink()); e.target.textContent = "Link copied"; } catch { e.target.textContent = "Your browser blocked the clipboard"; }
   });
@@ -948,7 +1107,7 @@ function renderTransport() {
     <p class="copy-msg" id="copy-msg" role="status"></p>
     <div class="seg seg5" role="tablist" aria-label="Logistics views">${views.map(([k, l]) => `<label><input type="radio" name="logi-view" value="${k}" ${k === logiView ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
     <div id="logi-body"></div>`;
-  $("#factory-name").addEventListener("change", (e) => { state.factoryName = e.target.value.trim() || "HQ"; save(); renderTransport(); });
+  $("#factory-name").addEventListener("change", (e) => { state.factoryName = e.target.value.trim() || "HQ"; save(); renderTransport(); renderFactoryBar(); });
   $$('input[name="logi-view"]').forEach((r) => r.addEventListener("change", () => { logiView = r.value; renderLogiBody(); }));
   $("#copy-names").addEventListener("click", () => copyText(guide.names.map((n) => `${n.kind}: ${n.name}`).join("\n"), "All names copied."));
   $("#copy-guide").addEventListener("click", () => copyText(guideText(data, guide), "Build guide copied."));
@@ -1493,6 +1652,9 @@ function fillTip(tip, hit) {
   } else if (hit.type === "junction") {
     const j = hit.data;
     t(icon("bld:Path Signal", 30), `${junctionName(j)}${j.id === "hub" ? ` at ${esc(worldPlan.hubName)}` : ` at outpost ${esc(j.id)}`}`, `${j.legs} ways, ${j.pathSignals} path and ${j.blockSignals} block signals`, "Click for the layout");
+  } else if (hit.type === "otherfactory") {
+    const o = others.find((x) => x.i === hit.key);
+    if (o) t(icon(Object.keys(o.plan.targets)[0], 30), esc(o.name), Object.entries(o.plan.targets).map(([i, r]) => `${fmt(r)}/min ${esc(itemName(data, i))}`).join(", "), "Click to see it or switch to it");
   } else if (hit.type === "savefactory") {
     const f = hit.data;
     t(icon(topMachine(f), 30), `Your factory ${f.id}`, `${f.size} buildings: ${Object.entries(f.counts).sort(([, a], [, b]) => b - a).slice(0, 3).map(([k, v]) => `${v}× ${esc(itemName(data, k))}`).join(", ")}`, "Click for details");
@@ -1609,6 +1771,7 @@ function popupAnchor(hit, w) {
   if (hit.type === "hub") return worldPlan.hub;
   if (hit.type === "junction") return hit.data.at;
   if (hit.type === "savefactory" || hit.type === "savestation") return { x: hit.data.x, y: hit.data.y };
+  if (hit.type === "otherfactory") return hit.data.lg.site;
   if (hit.type === "woutpost") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "route") { const r = lg.routes.find((x) => x.from === hit.key); return r ? r.fromXY : w; }
   return { x: w.x, y: w.y };
@@ -1741,6 +1904,14 @@ function renderPopup() {
       ].filter(Boolean))}
       <ol class="build-steps small">${junctionSteps(j).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
     act("zoom-here", "Zoom in", "ghost");
+  } else if (h.type === "otherfactory") {
+    const o = others.find((x) => x.i === h.key);
+    if (!o) { closePopup(); return; }
+    const machines = o.plan.steps.reduce((a, x) => a + x.count, 0);
+    html = `<header class="phead">${icon(Object.keys(o.plan.targets)[0], 44, { eager: true })}<div><h4>${esc(o.name)}</h4><p><i class="mode-dot" style="background:${o.colour}"></i> Another of your factories</p></div></header>
+      <div class="pitems">${Object.entries(o.plan.targets).map(([i, r]) => `<span class="ioi">${icon(i, 24)} <b>${fmt(r)}</b>/min ${esc(itemName(data, i))}</span>`).join("")}</div>
+      ${statRow([["Machines", machines], ["Power", `${fmt(o.lg.power.total)} MW`], ["Nodes", `${o.lg.extraction.length}, ${o.lg.routes.length} routes`], ["Position", `x ${Math.round(o.lg.site.x)}, y ${Math.round(o.lg.site.y)} m`]])}`;
+    act("switch-factory", `Edit ${esc(o.name)}`, "accent");
   } else if (h.type === "savefactory") {
     const f = h.data;
     const recs = Object.entries(f.recipes).sort(([, a], [, b]) => b - a).slice(0, 8);
@@ -1857,6 +2028,7 @@ function popupAction(a, btn) {
       if (state.targets.length) design({ frame: true }); else { updateMap(); flash("Factory site set beside your factory. Add what to make and press Design."); }
       break;
     }
+    case "switch-factory": switchFactory(h.key); break;
     case "zoom-save": map.frame([{ x: h.data.minX, y: h.data.minY }, { x: h.data.maxX, y: h.data.maxY }], 60); break;
     case "copy-name-save": popCopy(h.data.name); break;
   }
@@ -1965,6 +2137,7 @@ function searchIndex() {
       for (const n of Object.values(o.names)) out.push({ kind: o.mode === "train" ? "Station" : "Drone port", label: n, icon: o.mode === "train" ? "bld:Train Station" : "bld:Drone Port", go });
     }
   }
+  if (state.planMode === "factory") for (const o of others) out.push({ kind: "Factory", label: o.name, icon: Object.keys(o.plan.targets)[0], go: () => { map.flyTo(o.lg.site, Math.max(map.view.scale, 0.8)); openPopup({ type: "otherfactory", key: o.i, data: o }, o.lg.site); } });
   if (state.planMode === "factory" && lg) {
     if (state.site) out.push({ kind: "Factory", label: state.factoryName || "HQ", icon: "bld:Foundation 4m (FICSIT)", go: () => { map.flyTo(state.site, Math.max(map.view.scale, 1)); openPopup({ type: "factory", key: "factory" }, state.site); } });
     for (const r of lg.routes) {
@@ -2045,6 +2218,8 @@ function updateMap() {
   map.used = new Map(((worldOn ? worldPlan.extraction : !world ? lg?.extraction : null) || []).map((e) => [e.node.id, e]));
   map.excluded = new Set(state.excluded);
   map.saveLayer = saveSummary && state.saveOpts.show ? saveSummary : null;
+  map.others = world ? [] : others.map((o) => ({ i: o.i, name: o.name, colour: o.colour, lg: o.lg, side: o.lg.platform.side }));
+  map.supply = !world && lg?.supply && Object.keys(lg.supply.items).length ? lg.supply : null;
   map.saveUsed = new Set(saveSummary ? saveSummary.used.map((u) => u.id) : []);
   map.hidden = new Set(state.hidden);
   map.onlyUsed = state.onlyUsed;
@@ -2059,7 +2234,8 @@ function updateMap() {
       || (popHit.type === "woutpost" && worldOn && !worldPlan.outposts.some((o) => o.id === popHit.key))
       || (popHit.type === "factory" && world)
       || (popHit.type === "station" && (world || !lg))
-      || ((popHit.type === "savefactory" || popHit.type === "savestation") && !map.saveLayer);
+      || ((popHit.type === "savefactory" || popHit.type === "savestation") && !map.saveLayer)
+      || (popHit.type === "otherfactory" && !others.some((o) => o.i === popHit.key));
     if (gone) closePopup(); else renderPopup();
   }
   map.draw();

@@ -381,6 +381,8 @@ export class MapView {
       this.drawNodes();
       this.drawWorldHub();
     } else {
+      if (this.others?.length) this.drawOthers();
+      if (this.supply && this.site) this.drawSupply();
       if (this.logistics) this.drawRoutes();
       this.drawNodes();
       if (this.site) this.drawSite();
@@ -668,6 +670,49 @@ export class MapView {
         this.label(text, b.x + (a.x - b.x) * 0.6, b.y + (a.y - b.y) * 0.6, "#fff", hot ? "rgba(40,48,58,.98)" : "rgba(20,24,30,.9)", col, true);
       }
     });
+  }
+
+  /** The player's other factories: their site, outposts and routes, in their own colour. */
+  drawOthers() {
+    const { ctx } = this;
+    for (const o of this.others) {
+      const col = o.colour;
+      ctx.globalAlpha = 0.75;
+      for (const r of o.lg.routes) {
+        const mode = r.chosen || r.best.mode;
+        const pts = (r.route && (mode === "train" || mode === "truck") ? r.route.points : [r.fromXY, r.toXY]).map((p) => this.toScreen(p));
+        strokePath(ctx, pts, "rgba(15,20,24,.7)", 6, mode === "drone" ? [2, 7] : []);
+        strokePath(ctx, pts, col, 3, mode === "drone" ? [2, 7] : mode === "truck" ? [12, 7] : []);
+      }
+      for (const e of o.lg.extraction) {
+        const s = this.toScreen(e.node);
+        ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      const s = this.toScreen(o.lg.site);
+      const px = Math.max(14, o.side * this.view.scale);
+      const hot = this.isHot("otherfactory", o.i);
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(s.x - px / 2 + 4, s.y - px / 2 + 5, px, px);
+      ctx.fillStyle = col; ctx.globalAlpha = 0.85; ctx.fillRect(s.x - px / 2, s.y - px / 2, px, px); ctx.globalAlpha = 1;
+      ctx.strokeStyle = hot ? "#fff" : "rgba(15,20,24,.9)"; ctx.lineWidth = hot ? 3 : 2; ctx.strokeRect(s.x - px / 2, s.y - px / 2, px, px);
+      this.addHit("otherfactory", o.i, o, { r: [s.x - px / 2, s.y - px / 2, px, px] }, 4);
+      if (this.opts.labels) this.label(o.name, s.x, s.y - px / 2 - 14, "#15191e", col, null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
+    }
+  }
+
+  /** A factory fed by the world-mining hub: the hub and the link to it. */
+  drawSupply() {
+    const { ctx } = this;
+    const a = this.toScreen(this.supply.at), b = this.toScreen(this.site);
+    strokePath(ctx, [a, b], "rgba(15,20,24,.8)", 10);
+    strokePath(ctx, [a, b], "#ffb547", 5);
+    if (this.animating()) strokePath(ctx, [a, b], "rgba(255,255,255,.95)", 2, [6, 18], -((this.t * 30) % 24));
+    const r = 13;
+    ctx.fillStyle = "rgba(255,181,71,.97)"; ctx.strokeStyle = "#5a3500"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.rect(a.x - r, a.y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#2a1a00"; ctx.font = "700 14px 'Barlow Semi Condensed', sans-serif"; ctx.textAlign = "center"; ctx.fillText("★", a.x, a.y + 5); ctx.textAlign = "left";
+    if (this.opts.labels) this.label(`${this.supply.name}: world-mining hub`, a.x, a.y - r - 14, "#2a1a00", "#ffb547", null, true, "700 13px 'Barlow Semi Condensed', sans-serif");
   }
 
   /** Factory size: the blueprint placement plan when known, else the rough layout. */

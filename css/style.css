@@ -632,3 +632,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .db { flex-direction: column; overflow: auto; }
   .db .list { max-height: 34vh; }
 }
+
+/* ---------- several factories ---------- */
+.factorybar { display: grid; gap: 8px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.fchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fchip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--raise); color: var(--ink); cursor: pointer; font: 600 14px var(--cond); }
+.fchip .fdot { width: 10px; height: 10px; border-radius: 50%; background: var(--fc); }
+.fchip[aria-selected="true"] { border-color: var(--fc); box-shadow: inset 0 0 0 1px var(--fc); background: color-mix(in srgb, var(--fc) 16%, var(--raise)); }
+.fchip .fdel { margin-left: 4px; color: var(--muted); padding: 0 4px; border-radius: 999px; }
+.fchip .fdel:hover, .fchip .fdel.armed { color: #fff; background: var(--danger); }
+.frow2 { display: flex; gap: 8px; align-items: center; }
+.fname { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.fname input { flex: 1; min-width: 0; }
+.fsrc-h { margin: 4px 0 4px; font-size: 13px; color: var(--muted); }
+.seg input:disabled + span { opacity: .45; cursor: not-allowed; }

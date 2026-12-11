@@ -120,3 +120,18 @@ test("vehicles only: no long belts or pipes, fluids by train, fluid truck or pac
   assert.equal(dronesOnly.mode, "drone");
   assert.match(dronesOnly.detail, /Packager/);
 });
+
+test("a factory fed by a world-mining hub takes raw resources from it first", async () => {
+  const { solvePlan, defaultRecipeSet } = await import("../js/planner.js");
+  const plan = solvePlan(data, { targets: { Desc_IronPlateReinforced_C: 30 }, recipes: defaultRecipeSet(data) });
+  const iron = plan.raw.Desc_OreIron_C;
+  // the hub has plenty of iron but no other ores
+  const lg = planLogistics(data, plan, { nodes: world, autoSite: true, supply: { name: "HUB", at: { x: 0, y: 0 }, items: { Desc_OreIron_C: 100000 } } });
+  assert.ok(Math.abs(lg.supply.items.Desc_OreIron_C - iron) < 1e-6);
+  assert.ok(!lg.extraction.some((e) => e.resource === "Desc_OreIron_C"), "no iron node needed");
+  assert.ok(lg.supply.distance < 400, "the factory stands beside the hub");
+  // a small hub covers only part; nodes cover the rest
+  const part = planLogistics(data, plan, { nodes: world, autoSite: true, supply: { name: "HUB", at: { x: 0, y: 0 }, items: { Desc_OreIron_C: iron / 2 } } });
+  const mined = part.extraction.filter((e) => e.resource === "Desc_OreIron_C").reduce((a, e) => a + e.rate, 0);
+  assert.ok(mined >= iron / 2 - 1e-6);
+});

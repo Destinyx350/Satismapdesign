@@ -2,6 +2,8 @@
 
 **Use it**
 - [[Getting Started]]
+- [[Loading Your Save]]
+- [[Several Factories]]
 - [[Map Overlay and Nodes]]
 - [[Importing Nodes]]
 - [[AI Advisor]]

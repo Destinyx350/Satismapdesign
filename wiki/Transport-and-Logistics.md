@@ -57,6 +57,8 @@ Tick **Vehicles only: no long belts or pipes** under *What you have unlocked* to
 | Up to 600 items a minute | Truck |
 | Otherwise | Whichever vehicle is unlocked: train, then drone, then truck |
 
+Train and truck routes follow the ground (around water, along gentle slopes), so their length is the routed length, not the straight line plus 20%.
+
 Without trains, fluids ride **Fluid Trucks** (3,200 m³ each, new in 1.2) between Fluid Truck Stations. With neither trains nor trucks, fluids travel **packaged** by drone. The route shows how many Packagers fill (about 30 m³/min each) and empty (about 60 m³/min each) them. The Logistics tab and the Blueprints tab then give the railway length, locomotives, freight cars, trucks, drones and every station, with station blueprints for each train route; see [[Blueprints]].
 
 ## Vehicles only

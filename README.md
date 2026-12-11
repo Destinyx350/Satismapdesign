@@ -11,6 +11,8 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 
 | Part | What you get |
 |---|---|
+| Your save | Load a `.sav` (game 1.0 to 1.2) in the browser: the planner skips the nodes you already mine, can take over your unlocks (miner, trains, trucks, drones, alternate recipes), and shows your factories, railways and named stations on the map. Nothing is uploaded. |
+| Several factories | Plan many factories in one world; no two use the same node. A factory can also take its ores and oil straight from a world-mining hub. |
 | Production planner | Optimal recipes for any targets, solved with linear programming over all 276 machine recipes (standard, alternate and Converter). Machine counts, clock speeds, power, raw resources and byproducts. |
 | Interactive map | The in-game map (or the biome map, or a plain style) with all 459 resource nodes plus the oil and nitrogen resource wells, at their real positions, with resource pictures and purity dots. Click anything (node, outpost, route, station, factory, rail, hub) for a card with details, pictures and actions: switch a route's transport, exclude a node, copy a station name, download that outpost's station blueprints. Search the map, measure distances and rail length, box-select nodes, smooth zoom, moving flow on every route. |
 | Map overlay | The factory platform drawn to scale, outposts, and colour-coded transport routes with rates and distances. |
@@ -21,6 +23,8 @@ Tell it what you want to make and how fast. It finds the best recipe mix and mac
 | Platform layout | Machines grouped into manifold rows on square floors of foundations, floor by floor. |
 | Blueprints | Real Satisfactory blueprint files (`.sbp` + `.sbpcfg`) for every recipe row: machines with recipe and clock set, splitter, merger and pipe-junction manifolds, belts and pipes at the right tier, power poles and wires, sized for your Blueprint Designer. Train station blueprints (station, platforms set to Load or Unload, track, storage) for every train route. Plus a 1:1 placement plan on foundations. |
 | Vehicles only | One switch moves every route beyond the factory yard to trains, trucks or drones (fluids by train or Fluid Truck, or packaged for drones), with railway length, cars and stations. |
+| Routes over the ground | Railways and truck roads follow the terrain: around the sea, lakes and rivers, along gentle slopes, with bridges only where they save a long detour. |
+| Phones | A phone layout with Plan, Map and Details screens, bottom-sheet cards and large touch targets. |
 | Rail design | Railways drawn the way rail guides draw them: double track with trains keeping right, each signal block in its own colour, T junctions, four-way interchanges and roundabouts, path (P) and block (B) signals, extra track pairs where traffic needs them, waiting bays at busy stations, and moving trains. Click a junction for its layout and build steps. |
 | World mining | The ore, oil and nitrogen nodes you choose (by resource and purity, by clicking or by box select, or simply all of them) brought to one hub by trains and/or drones: rail network, trains, cars, drones, every station named, station blueprints, and the parts to craft for it all. |
 | Design reveal | Pressing Design plays the plan on the map: nodes light up, routes draw out, the factory appears at its real size, stations get named, and a checklist fills in. |
@@ -87,6 +91,11 @@ js/buildplan.js       logistics build guide: names, stations, belts, pipes, pump
 js/blueprint.js       blueprint modules, placement plan, .sbp/.sbpcfg writing, ZIP
 js/bpview.js          placement plan, module and station preview drawings
 js/worldmine.js       world mining: outposts, hub, rail network, trains, drones
+js/rail.js            rail design: track pairs, signals, junctions, waiting bays
+js/railview.js        drawing tracks, junctions, signals and trains
+js/terrain.js         routes over the ground (A* on the terrain grid)
+js/savefile.js        reading a save: mined nodes, factories, railways, unlocks
+js/saveworker.js      web worker that parses saves
 js/icons.js           item and building pictures (loaded from the wiki)
 js/app.js             UI wiring and state
 js/vendor/            official Anthropic SDK bundled for the browser
@@ -120,6 +129,8 @@ node scripts/build_blueprint_templates.mjs path/to/satisfactory-file-parser/src/
 ```
 
 `build_blueprint_templates.mjs` measures port positions and copies object templates from real saves into `data/blueprint-templates.json`.
+
+`build_schematics.py` writes `data/schematics.json` (what each milestone and research unlocks, from the SatisfactoryTools data). `build_terrain.py` writes `data/terrain.json`, a 50 m land / water / off-map grid classified from the in-game map picture (the picture itself is not stored).
 
 `build_nodes.py` converts the node dump in `third_party/` to `data/world-nodes.json`. `build_images.py` looks up the wiki image URL for every item and building (it needs network access to satisfactory.wiki.gg).
 

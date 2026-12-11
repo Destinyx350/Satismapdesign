@@ -59,6 +59,7 @@ Train outposts connect to the hub through a **minimum spanning tree**: the short
 
 The network is designed the way rail guides build it (code in `js/rail.js`):
 
+- **Routes follow the ground.** Each stretch is routed over a 50 m grid of the world: around the sea, lakes and rivers, preferring gentle slopes, and over water on a bridge only where it saves a long detour (a bridge counts 2.6 times as much as track on land). Heights are estimated from the resource nodes, so check steep stretches in game.
 - **Double track, trains keep right.** Each track runs one way only, so trains never meet head on.
 - **Blocks and block signals (B).** Every stretch is cut into blocks at least one train length long (and at least 200 m). A block signal stands at each boundary, on both tracks. A train only enters an empty block, so several trains can follow each other safely.
 - **Capacity and extra tracks.** For every stretch the planner adds up the trains that pass it (each outpost beyond it: trains × trips an hour). One track carries a train every *(block length + train length) ÷ 25 m/s + 10 s*. Where one pair of tracks would be more than 70% full, it lays **more track pairs** side by side. At each junction, each pair carries straight on to one branch, so traffic splits without crossing.
