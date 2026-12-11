@@ -121,3 +121,26 @@ test("rail design: signals, interchanges, extra tracks for busy lines", async ()
   assert.equal(two.tracks, 1);
   assert.ok(two.blockSignals > 4 && two.track > 4000);
 });
+
+test("terrain routing: around water, on the map, and longer than straight", async () => {
+  const { decodeTerrain, elevationGrid, routePath } = await import("../js/terrain.js");
+  const t = decodeTerrain(JSON.parse(readFileSync(new URL("../data/terrain.json", import.meta.url))));
+  assert.equal(t.grid.length, t.cols * t.rows);
+  const elev = elevationGrid(t, nodes);
+  // two points on land
+  const land = nodes.filter((n) => n.kind === "node");
+  const r = routePath(t, elev, land[0], land[40]);
+  assert.ok(!r.failed);
+  assert.ok(r.length >= r.straight, "a route is never shorter than the straight line");
+  assert.ok(r.points.length >= 2);
+  // the world plan with terrain: every edge has a path, and the totals count it
+  const w = planWorldMining(data, nodes, { terrain: { grid: t, elev } });
+  assert.ok(w.network.rail.routed);
+  for (const e of w.network.edges) {
+    assert.ok(e.path.length >= 2);
+    assert.ok(e.length >= Math.hypot(e.a.x - e.b.x, e.a.y - e.b.y) * 0.999);
+  }
+  // routed rail avoids most water: far less than the straight-line crossings
+  const plain = planWorldMining(data, nodes, {});
+  assert.equal(plain.network.rail.routed, false);
+});

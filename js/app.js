@@ -11,6 +11,7 @@ import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } f
 import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 import { unlocksFromSchematics } from "./savefile.js";
+import { decodeTerrain, elevationGrid, routePath } from "./terrain.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL } from "./rail.js";
 
@@ -59,6 +60,7 @@ const state = {
   saveOpts: { avoidUsed: true, show: true },
 };
 const SAVE_STORE = "satismapdesign-save-v1";
+let terrain = null;     // { grid, elev } for routing railways and roads over the ground
 let saveSummary = null; // summary of the player's own save, see js/savefile.js
 let schematicTable = null;
 const WORLD_DEFAULT = JSON.parse(JSON.stringify(state.world));
@@ -153,6 +155,12 @@ async function boot() {
     fetch("data/blueprint-templates.json").then((r) => r.json()).then((t) => { T = t; if (plan) { computeBlueprints(); renderPlatform(); updateMap(); } if (worldPlan) { worldBp = null; renderWorld(); } }).catch(() => {});
     data = d;
     worldNodes = wn;
+    fetch("data/terrain.json").then((r) => r.json()).then((tj) => {
+      const grid = decodeTerrain(tj);
+      terrain = { grid, elev: elevationGrid(grid, worldNodes) };
+      if (worldPlan) planWorld(true);
+      else if (lg) { routeLogistics(); updateMap(); }
+    }).catch(() => {});
     setImages(im, data);
   } catch {
     document.querySelector("main").innerHTML = '<p style="padding:24px">Could not load the game data. Serve this folder over HTTP (for example <code>python3 -m http.server</code>) instead of opening the file directly.</p>';
@@ -386,6 +394,7 @@ function planWorld(quiet = false) {
     return;
   }
   worldPlan = planWorldMining(data, picked, {
+    terrain,
     modes: { train: state.world.train, drone: state.world.drone },
     hub: hubPoint(),
     minerTier: state.minerTier,
@@ -591,7 +600,9 @@ function railSectionHtml(w) {
       <tr><td>Roundabouts (5 or more ways)</td><td class="num">${k.roundabout || 0}</td></tr>
       <tr><td>Extra track pairs on busy stretches</td><td class="num">${r.extraPairs}</td></tr>
       <tr><td>Waiting bays in front of stations</td><td class="num">${r.bays}</td></tr>
+      ${r.routed ? `<tr><td>Track on bridges over water</td><td class="num">${fmt(r.bridges)} m</td></tr>` : ""}
     </tbody></table>
+    ${r.routed ? '<p class="hint-text">Lines follow the ground: they go around the sea, lakes and rivers and prefer gentle slopes, and cross water on a bridge only where that saves a long detour. Heights are estimated from the resource nodes, so check steep stretches in game.</p>' : ""}
     <p class="hint-text">Click a junction or a stretch of rail on the map for its layout, signals and traffic. Path signals (P) stand where trains enter a junction, block signals (B) where they leave it and along the line, at least one train length apart, so many trains can share the network without crashing or locking up.</p>`;
 }
 
@@ -785,6 +796,7 @@ function design({ frame = false } = {}) {
     tech: state.tech,
   });
   for (const r of lg.routes) if (state.routeOverrides[r.from] && r.options.some((o) => o.mode === state.routeOverrides[r.from])) r.chosen = state.routeOverrides[r.from];
+  routeLogistics();
   if (state.autoSite || !state.site) state.site = lg.site;
   save();
   floor = 0;
@@ -1659,6 +1671,7 @@ function renderPopup() {
         ["Distance", `${(r.distance / 1000).toFixed(2)} km${g ? `, ${g.rise >= 0 ? "+" : ""}${g.rise} m height` : ""}`],
         chosen && ["Needs", esc(chosen.detail)],
         ["Nodes", `${lg.outposts.find((o) => o.id === r.from)?.extraction.length ?? "?"}`],
+        r.route && (mode === "train" || mode === "truck") && ["Course", `${fmt(r.route.length)} m of ${mode === "train" ? "track" : "road"}${r.route.water ? `, ${fmt(r.route.water)} m over water` : ", all on land"}`],
       ].filter((x) => x && x[1]))}
       <p class="plabel">Move it by</p>
       <div class="pmodes">${r.options.map((o) => `<button class="pmode ${o.mode === mode ? "on" : ""}" data-pmode="${o.mode}" title="${esc(o.detail)}">${icon(buildingId(vehicleOf(o.mode)), 26)}<span>${modeName(o.mode)}</span><small>effort ${Math.round(o.effort)}</small></button>`).join("")}</div>`;
@@ -1712,7 +1725,8 @@ function renderPopup() {
         ["Blocks", `${e.blocks} per track, about ${fmt(e.length / e.blocks)} m each (at least ${e.blockLength} m so a whole train fits)`],
         ["Signals", `${e.blockSignals} block signals on this stretch`],
         ["Capacity", `a train every ${Math.round(e.headway)} s per track: ${Math.round(e.capacity)} an hour, ${Math.round(e.use * 100)}% used`],
-      ])}
+        worldPlan.network.rail.routed && ["Course", `${e.bridge ? `${fmt(e.bridge)} m on bridges over water` : "all on land"}; height change about ${e.rise >= 0 ? "+" : ""}${e.rise} m${e.grade > 0.12 ? "; steep ground on the way: use ramps or pillars" : ""}`],
+      ].filter(Boolean))}
       <p class="hint-text">${e.tracks > 1 ? `One track pair can't carry ${Math.round(e.trainsPerHour)} trains an hour, so this stretch gets ${e.tracks} pairs. Split the traffic at the junctions: give each pair its own outposts.` : "Block signals split the line so several trains can follow each other safely: a train only enters a block when it is empty."}</p>`;
     act("zoom-rail", "Zoom to segment", "ghost");
   } else if (h.type === "junction") {
@@ -1846,6 +1860,12 @@ function popupAction(a, btn) {
     case "zoom-save": map.frame([{ x: h.data.minX, y: h.data.minY }, { x: h.data.maxX, y: h.data.maxY }], 60); break;
     case "copy-name-save": popCopy(h.data.name); break;
   }
+}
+
+/** Follow the ground for routes that run on rails or roads (around lakes, along gentle slopes). */
+function routeLogistics() {
+  if (!terrain || !lg) return;
+  for (const r of lg.routes) if (r.distance > 150) r.route = routePath(terrain.grid, terrain.elev, r.fromXY, r.toXY);
 }
 
 /* ---------- the player's save ---------- */

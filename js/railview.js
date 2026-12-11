@@ -84,44 +84,110 @@ export function signal(ctx, p, kind, S) {
   }
 }
 
+/* ---------- polylines: trim, offset, measure, sample ---------- */
+
+function polyLength(pts) {
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return L;
+}
+
+/** The part of a polyline from distance d0 to d1 along it. */
+function slice(pts, d0, d1) {
+  const out = [];
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L === 0) continue;
+    const s = acc, e = acc + L;
+    if (e >= d0 && s <= d1) {
+      const t0 = Math.max(0, (d0 - s) / L), t1 = Math.min(1, (d1 - s) / L);
+      const p0 = { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0 };
+      const p1 = { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1 };
+      if (!out.length) out.push(p0);
+      out.push(p1);
+    }
+    acc = e;
+  }
+  return out;
+}
+
+/** A polyline shifted sideways by o pixels (positive: to the right of travel). */
+function offset(pts, o) {
+  if (pts.length < 2) return pts;
+  const seg = [];
+  for (let i = 1; i < pts.length; i++) seg.push(right(unit(pts[i - 1], pts[i])));
+  return pts.map((p, i) => {
+    const a = seg[Math.max(0, i - 1)], b = seg[Math.min(seg.length - 1, i)];
+    let nx = a.x + b.x, ny = a.y + b.y;
+    const L = Math.hypot(nx, ny) || 1;
+    nx /= L; ny /= L;
+    const cos = Math.max(0.5, nx * b.x + ny * b.y); // keep sharp corners from spiking
+    return { x: p.x + (nx * o) / cos, y: p.y + (ny * o) / cos };
+  });
+}
+
+/** Point and direction at distance d along a polyline. */
+export function pointAt(pts, d) {
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (acc + L >= d || i === pts.length - 1) {
+      const t = L ? Math.max(0, Math.min(1, (d - acc) / L)) : 0;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dir: unit(a, b) };
+    }
+    acc += L;
+  }
+  return { ...pts[0], dir: { x: 1, y: 0 } };
+}
+
 /**
  * A stretch of line between two junctions: `pairs` track pairs, each a track
- * per direction, cut into signal blocks.
- * @param A, B screen points; ra, rb junction radii to leave free at each end
- * @param flow { tph per direction, trainLen m, loadedTowards: "A"|"B" }
+ * per direction, cut into signal blocks. Follows `path` (screen points), or
+ * a straight line from A to B. ra and rb keep each end free for a junction.
  */
 export function drawLine(ctx, A, B, opt, S) {
-  const u = unit(A, B), n = right(u);
-  const L = Math.hypot(B.x - A.x, B.y - A.y) - opt.ra - opt.rb;
+  return drawPath(ctx, opt.path || [A, B], opt, S);
+}
+
+export function drawPath(ctx, path, opt, S) {
+  const total = polyLength(path);
+  const L = total - opt.ra - opt.rb;
   if (L <= 2) return [];
-  const a0 = add(A, u, opt.ra), b0 = add(B, u, -opt.rb);
+  const centre = slice(path, opt.ra, total - opt.rb);
+  const back = [...centre].reverse();
   const lanes = [];
   const pairs = opt.pairs;
-  for (let p = 0; p < pairs; p++) {
+  if (opt.single) lanes.push({ pts: centre, sign: 0, p: 0 });
+  else for (let p = 0; p < pairs; p++) {
     const o = S.ds / 2 + p * S.pair;
-    lanes.push({ from: add(a0, n, o), to: add(b0, n, o), dir: u, sign: 1, p });     // A to B, on the right
-    lanes.push({ from: add(b0, n, -o), to: add(a0, n, -o), dir: { x: -u.x, y: -u.y }, sign: -1, p }); // B to A
+    lanes.push({ pts: offset(centre, o), sign: 1, p });  // A to B, on the right
+    lanes.push({ pts: offset(back, o), sign: -1, p });   // B to A, on its own right
   }
-  if (opt.single) lanes.splice(0, lanes.length, { from: a0, to: b0, dir: u, sign: 0, p: 0 });
+  for (const ln of lanes) ln.length = polyLength(ln.pts);
   const blocks = Math.max(1, Math.min(opt.blocks || 1, Math.floor(L / 18)));
   for (const ln of lanes) {
     for (let k = 0; k < blocks; k++) {
-      const s0 = add(ln.from, ln.dir, (L * k) / blocks), s1 = add(ln.from, ln.dir, (L * (k + 1)) / blocks);
-      track(ctx, [s0, s1], opt.colour || blockColour(`${opt.key}:${ln.sign}:${ln.p}:${k}`), S);
+      track(ctx, slice(ln.pts, (ln.length * k) / blocks, (ln.length * (k + 1)) / blocks), opt.colour || blockColour(`${opt.key}:${ln.sign}:${ln.p}:${k}`), S);
     }
     if (S.detail >= 1 && !opt.single) {
       const every = S.detail >= 2 ? 110 : 160;
-      for (let d = every / 2; d < L - 10; d += every) arrow(ctx, add(add(ln.from, ln.dir, d), right(ln.dir), S.bw / 2 + 5), ln.dir, S.detail >= 2 ? 4.5 : 3.2);
+      for (let d = every / 2; d < ln.length - 10; d += every) {
+        const q = pointAt(ln.pts, d);
+        arrow(ctx, add(q, right(q.dir), S.bw / 2 + 5), q.dir, S.detail >= 2 ? 4.5 : 3.2);
+      }
     }
   }
   // block signals at every block boundary, beside the track on its right
   if (S.detail >= 1 && !opt.single && blocks > 1 && (S.detail >= 2 || pairs <= 2)) {
     for (const ln of lanes) for (let k = 1; k < blocks; k++) {
-      const s = add(ln.from, ln.dir, (L * k) / blocks);
-      signal(ctx, add(s, right(ln.dir), S.bw / 2 + (S.detail >= 2 ? 8 : 5)), "B", S);
+      const q = pointAt(ln.pts, (ln.length * k) / blocks);
+      signal(ctx, add(q, right(q.dir), S.bw / 2 + (S.detail >= 2 ? 8 : 5)), "B", S);
     }
   }
-  return lanes.map((ln) => ({ ...ln, length: L }));
+  return lanes;
 }
 
 /** Trains moving along the lanes of a line. Loaded trains run towards the hub. */
@@ -129,23 +195,22 @@ export function drawTrains(ctx, lanes, opt, S, t) {
   if (!lanes.length || !opt.tph) return;
   const speed = RAIL.speed * S.z * 7;              // px per second, sped up 7x so you can watch it
   const perLane = opt.tph / Math.max(1, lanes.length / 2);
-  const spacing = Math.max(26, (RAIL.speed * S.z) * (3600 / perLane) / 1); // px between trains on one lane
+  const spacing = Math.max(26, (RAIL.speed * S.z) * (3600 / perLane)); // px between trains on one lane
   const len = Math.max(7, opt.trainLen * S.z);
   for (const ln of lanes) {
     const loaded = (ln.sign === -1) === (opt.loadedTowards === "A");
     const off = (t * speed + ln.p * 13 + (ln.sign > 0 ? 0 : spacing / 2)) % spacing;
     for (let d = off; d < ln.length - len; d += spacing) {
-      const head = add(ln.from, ln.dir, d + len), tail = add(ln.from, ln.dir, d);
+      const body = slice(ln.pts, d, d + len);
+      if (body.length < 2) continue;
+      const line = (pts, colour, w) => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.stroke(); };
       ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y);
-      ctx.strokeStyle = "rgba(10,14,18,.95)"; ctx.lineWidth = S.bw + 2.4; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y);
-      ctx.strokeStyle = loaded ? "#ffb547" : "#c9d1d9"; ctx.lineWidth = S.bw + 0.6; ctx.stroke();
+      line(body, "rgba(10,14,18,.95)", S.bw + 2.4);
+      line(body, loaded ? "#ffb547" : "#c9d1d9", S.bw + 0.6);
       if (len > 12) { // locomotives at both ends
         const k = Math.min(5, len * 0.22);
-        for (const [p, q] of [[tail, add(tail, ln.dir, k)], [add(head, ln.dir, -k), head]]) {
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.strokeStyle = "#e5533d"; ctx.lineWidth = S.bw + 0.6; ctx.stroke();
-        }
+        line(slice(ln.pts, d, d + k), "#e5533d", S.bw + 0.6);
+        line(slice(ln.pts, d + len - k, d + len), "#e5533d", S.bw + 0.6);
       }
       ctx.lineCap = "butt";
     }

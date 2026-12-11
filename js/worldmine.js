@@ -6,6 +6,7 @@ import { nodeCapacity, buildOutposts, geometricMedian, dist, TRANSPORT, WORLD } 
 import { MAX_CLOCK } from "./planner.js";
 import { shortName } from "./buildplan.js";
 import { designRail } from "./rail.js";
+import { routePath } from "./terrain.js";
 
 export const WORLD_CENTRE = { x: Math.round((WORLD.minX + WORLD.maxX) / 2), y: Math.round((WORLD.minY + WORLD.maxY) / 2) };
 const RAIL_TERRAIN = 1.2;
@@ -103,9 +104,13 @@ export function planWorldMining(data, nodes, opts = {}) {
   const railOutposts = outposts.filter((o) => o.mode === "train");
   const pts = [hub, ...railOutposts];
   const parent = spanningTree(pts);
+  // with terrain data, every stretch follows the ground: around lakes, along gentle slopes
+  const routes = [];
+  if (opts.terrain) for (let i = 1; i < pts.length; i++) routes[i] = routePath(opts.terrain.grid, opts.terrain.elev, pts[parent[i]], pts[i]);
+  const segLen = (i) => routes[i]?.length ?? dist(pts[i], pts[parent[i]]) * RAIL_TERRAIN;
   const edges = [];
-  for (let i = 1; i < pts.length; i++) edges.push({ a: pts[parent[i]], b: pts[i], length: dist(pts[parent[i]], pts[i]) * RAIL_TERRAIN });
-  const pathLen = (i) => { let L = 0; for (let k = i; k > 0; k = parent[k]) L += dist(pts[k], pts[parent[k]]) * RAIL_TERRAIN; return L; };
+  for (let i = 1; i < pts.length; i++) edges.push({ a: pts[parent[i]], b: pts[i], length: segLen(i) });
+  const pathLen = (i) => { let L = 0; for (let k = i; k > 0; k = parent[k]) L += segLen(k); return L; };
   railOutposts.forEach((o, i) => { o.railPath = pathLen(i + 1); });
   const trackLength = edges.reduce((s, e) => s + e.length, 0);
 
@@ -150,7 +155,7 @@ export function planWorldMining(data, nodes, opts = {}) {
   }
 
   // 7. Rail design: interchanges, signals, extra track pairs, waiting bays.
-  const rail = designRail(pts, parent, RAIL_TERRAIN);
+  const rail = designRail(pts, parent, RAIL_TERRAIN, routes);
 
   // 8. Totals.
   const resources = {};

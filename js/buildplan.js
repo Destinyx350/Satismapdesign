@@ -183,7 +183,8 @@ export function buildGuide(data, plan, lg, cfg = {}) {
       part("Fluid Freight Platform", fluidCars * 2);
       part("Freight Car", freight + fluidCars, "", fluidCars ? `${fluidCars} of them carry fluid` : "");
       part("Electric Locomotive", locos * 2, "", "one at each end, so no turnaround loops");
-      const rail = routeRail(distance, locos, Math.ceil(platforms.length / locos), LOGI.railTerrain);
+      // a route that follows the ground gives the real track length; otherwise straight distance plus 20%
+      const rail = routeRail(distance, locos, Math.ceil(platforms.length / locos), r?.route ? r.route.length / Math.max(1, distance) : LOGI.railTerrain);
       g.rail = rail;
       part("Railway", Math.round(rail.track), "m", rail.tracks ? "double track" : "single track");
       part("Block Signal", rail.blockSignals);

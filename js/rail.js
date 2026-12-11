@@ -46,7 +46,7 @@ export function junctionKind(legs) {
  * @param terrain factor from straight distance to track length
  * @returns { edges, junctions, totals }
  */
-export function designRail(pts, parent, terrain = 1.2) {
+export function designRail(pts, parent, terrain = 1.2, routes = []) {
   const n = pts.length;
   const kids = Array.from({ length: n }, () => []);
   for (let i = 1; i < n; i++) kids[parent[i]].push(i);
@@ -56,7 +56,8 @@ export function designRail(pts, parent, terrain = 1.2) {
   const edges = [];
   for (let i = 1; i < n; i++) {
     const a = pts[parent[i]], b = pts[i];
-    const length = Math.hypot(a.x - b.x, a.y - b.y) * terrain;
+    const route = routes[i];
+    const length = route?.length ?? Math.hypot(a.x - b.x, a.y - b.y) * terrain;
     const users = beyond(i).map((k) => pts[k]);
     // each train passes once each way per round trip
     const tph = users.reduce((s, o) => s + (o.trains || 0) * (3600 / (o.trip || 3600)), 0);
@@ -67,6 +68,10 @@ export function designRail(pts, parent, terrain = 1.2) {
     const blocks = Math.max(1, Math.floor(length / blockLen));
     edges.push({
       a, b, from: parent[i], to: i, length,
+      path: route?.points || [{ x: a.x, y: a.y }, { x: b.x, y: b.y }],  // the track's course in metres
+      bridge: route?.water || 0,     // metres over water
+      grade: route?.grade || 0,      // steepest slope on the way
+      rise: route?.rise || 0,
       trainsPerHour: tph,            // each direction
       trainLength: tLen,
       blockLength: blockLen,
@@ -150,6 +155,8 @@ export function designRail(pts, parent, terrain = 1.2) {
     extraPairs: edges.reduce((s, e) => s + e.tracks - 1, 0),
     busiest: edges.reduce((m, e) => Math.max(m, e.use), 0),
     bays: junctions.reduce((s, j) => s + (j.station.bays || 0), 0),
+    bridges: edges.reduce((s, e) => s + e.bridge, 0),
+    routed: routes.some(Boolean),
     kinds: junctions.reduce((m, j) => ((m[j.kind] = (m[j.kind] || 0) + 1), m), {}),
   };
   return { edges, junctions, totals };
