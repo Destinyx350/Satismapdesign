@@ -7,7 +7,7 @@ import { planWorldMining, stationVariants, selectWorldNodes, WORLD_CENTRE } from
 import { buildStation } from "./blueprint.js";
 import { renderItemIndex, renderItem, renderMachineIndex, renderMachine, itemName } from "./db.js";
 import { buildContext, askClaude, AI_MODEL } from "./ai.js";
-import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } from "./icons.js";
+import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml, iconUrl } from "./icons.js";
 import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
 import { unlocksFromSchematics } from "./savefile.js";
@@ -993,6 +993,11 @@ function drawJunctionGuide(canvas, id) {
 }
 
 
+/** A list of label/value pairs, as in the map's cards. */
+function statRow(pairs) {
+  return `<dl class="pstats">${pairs.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+}
+
 /** The power plant for the active factory, on nodes nobody else uses. */
 function planPowerPlant(reserved) {
   pw = null;
@@ -1024,7 +1029,7 @@ function powerHtml() {
       ["Plant's own use", `${fmt(pw.ownUse)} MW (miners, pumps, refineries)`],
     ])}
     <p class="plabel">Buildings</p>
-    <div class="kitparts">${pw.bill.map((b) => `<span title="${esc(b.name)}">${icon(b.id, 22)}${b.n}</span>`).join("")}</div>
+    <div class="kitparts">${pw.bill.map((b) => `<span title="${esc(b.name)}">${icon(iconUrl(b.id) ? b.id : buildingId(b.name), 22)}${b.n}</span>`).join("")}</div>
     <ol class="build-steps small">${pw.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
     <button class="btn small" data-power="show">Show on the map</button></div>`;
 }
@@ -2063,7 +2068,6 @@ function renderPopup() {
   let html = "";
   const actions = [];
   const act = (id, label, cls = "") => actions.push(`<button class="btn small ${cls}" data-pa="${id}">${label}</button>`);
-  const statRow = (pairs) => `<dl class="pstats">${pairs.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
   if (h.type === "node") {
     const n = allNodes().find((x) => x.id === h.key) || h.data;
     const used = map.used.get(n.id);
