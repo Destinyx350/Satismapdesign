@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satismapdesign: factory planner for Satisfactory</title>
+  <meta name="claude:search" content="A factory planner for the game Satisfactory. Pick items to make; it solves the best recipes and machine counts, places the factory platform on the real in-game map using every resource node, and draws transport routes by belt, pipe, truck, train or drone. Includes item and machine pages with icons and max-out rates, a production flow diagram, and an optional AI review.">
+  <meta name="description" content="Plan a Satisfactory factory: pick what to build, get the optimal recipes, machine counts and power, then see where to build the platform on the real map and how to move resources by belt, truck, train or drone.">
+  <meta name="theme-color" content="#15191e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://satisfactory.wiki.gg">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Satismapdesign home">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="5" fill="#242a32"/><path d="M6 22 L13 14 L19 19 L26 9" fill="none" stroke="#ffb547" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13" cy="14" r="2.6" fill="#e5533d"/><circle cx="19" cy="19" r="2.6" fill="#3d7cff"/><circle cx="26" cy="9" r="2.6" fill="#1fbf86"/></svg>
+      <span>Satismapdesign</span>
+    </a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" aria-selected="true" data-view="planner">Planner</button>
+      <button role="tab" aria-selected="false" data-view="items">Items</button>
+      <button role="tab" aria-selected="false" data-view="machines">Machines</button>
+      <button role="tab" aria-selected="false" data-view="railkit">Rail kit</button>
+      <button role="tab" aria-selected="false" data-view="viewer">Viewer</button>
+      <button role="tab" aria-selected="false" data-view="guide">Guide</button>
+    </nav>
+    <span class="dataver" id="dataver"></span>
+    <a class="toplink" href="https://github.com/Destinyx350/Satismapdesign/discussions" target="_blank" rel="noopener" title="Questions, ideas and shared designs on GitHub Discussions">Community</a>
+  </header>
+
+  <main>
+    <!-- PLANNER -->
+    <section class="view planner" id="view-planner">
+      <aside class="panel inputs" aria-label="What to build">
+        <div class="inputs-scroll">
+          <div class="seg seg2 modeswitch" role="radiogroup" aria-label="Planner mode">
+            <label><input type="radio" name="planmode" value="factory" checked><span>Factory</span></label>
+            <label><input type="radio" name="planmode" value="world"><span>World mining</span></label>
+          </div>
+          <div id="world-inputs" hidden>
+            <h2>Mine the map</h2>
+            <p class="hint-text" style="margin-top:0">Extract the ore, oil and nitrogen nodes you choose (all of them, if you like) at full speed and bring everything to one hub, by train and/or drone. You get the rail network, every station and train, the drones, and station blueprints.</p>
+            <details class="group" open>
+              <summary>Methods</summary>
+              <div class="checks">
+                <label class="check"><input type="checkbox" id="w-train" checked> Trains</label>
+                <label class="check"><input type="checkbox" id="w-drone" checked> Drones</label>
+              </div>
+              <p class="hint-text">With both, each outpost gets the better one: drones for light loads, trains for heavy loads and every fluid.</p>
+            </details>
+            <details class="group" open>
+              <summary>Nodes to mine</summary>
+              <div class="seg seg2" role="radiogroup" aria-label="How to choose nodes">
+                <label><input type="radio" name="wsel" value="filter" checked><span>All that match</span></label>
+                <label><input type="radio" name="wsel" value="pick"><span>Only nodes I pick</span></label>
+              </div>
+              <div id="w-filter">
+                <div class="wres" id="w-res" role="group" aria-label="Resources to mine"></div>
+                <div class="row mini" style="margin-top:6px">
+                  <button type="button" class="btn small ghost" data-wres="all">All</button>
+                  <button type="button" class="btn small ghost" data-wres="none">None</button>
+                  <button type="button" class="btn small ghost" data-wres="ores">Ores only</button>
+                  <button type="button" class="btn small ghost" data-wres="fluids">Oil and gas only</button>
+                </div>
+                <div class="checks purity-checks" role="group" aria-label="Node purity">
+                  <label class="check"><input type="checkbox" data-wpur="impure" checked> <i class="pur impure"></i>Impure</label>
+                  <label class="check"><input type="checkbox" data-wpur="normal" checked> <i class="pur normal"></i>Normal</label>
+                  <label class="check"><input type="checkbox" data-wpur="pure" checked> <i class="pur pure"></i>Pure</label>
+                </div>
+              </div>
+              <p class="wsel-sum" id="w-sel-sum" role="status"></p>
+              <p class="hint-text">On the map: click a node for details and <b>Mine</b> or <b>Skip</b>; Shift-click switches it at once (in <i>Only nodes I pick</i>, a plain click does). <b>Box select</b> takes a whole area; hold Alt or Shift while dragging to skip it.</p>
+              <p><button type="button" class="btn small ghost" id="w-sel-reset">Reset node choices</button></p>
+            </details>
+            <details class="group" open>
+              <summary>Hub</summary>
+              <div class="seg seg3v" role="radiogroup" aria-label="Hub location">
+                <label><input type="radio" name="hubmode" value="best" checked><span>Best centre</span></label>
+                <label><input type="radio" name="hubmode" value="middle"><span>Middle of map</span></label>
+                <label><input type="radio" name="hubmode" value="custom"><span>I'll place it</span></label>
+              </div>
+              <p class="hint-text" id="hub-hint">The point with the shortest total haul for everything.</p>
+              <label class="hubname">Hub name <input id="hub-name" maxlength="12" value="HUB"></label>
+            </details>
+          </div>
+          <div id="factory-inputs">
+          <div class="factorybar">
+            <div class="fchips" id="fchips" role="tablist" aria-label="Your factories"></div>
+            <div class="frow2">
+              <label class="fname">Name <input id="f-name" maxlength="16" title="Used in every station and container name"></label>
+              <button type="button" class="btn small" id="f-add">+ New factory</button>
+            </div>
+            <div id="f-source"></div>
+          </div>
+          <h2>What do you want to make?</h2>
+          <div id="targets" class="targets"></div>
+
+          <form class="add-target" id="add-target" autocomplete="off">
+            <div class="picker">
+              <label class="sr" for="target-item">Item to make</label>
+              <input id="target-item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="picker-list" placeholder="Search 175 items">
+              <ul id="picker-list" class="picker-list" role="listbox" hidden></ul>
+            </div>
+            <label class="sr" for="target-rate">Per minute</label>
+            <input id="target-rate" type="number" min="0.1" step="0.1" value="10" title="Items per minute">
+            <button type="submit" class="btn">Add</button>
+          </form>
+          <div class="quick" id="quick"></div>
+
+          <details class="group" open>
+            <summary>Recipes</summary>
+            <div class="seg" role="radiogroup" aria-label="Recipe set">
+              <label><input type="radio" name="recipes" value="standard" checked><span>Standard</span></label>
+              <label><input type="radio" name="recipes" value="all"><span>All alternates</span></label>
+              <label><input type="radio" name="recipes" value="custom"><span>Pick</span></label>
+            </div>
+            <label class="check"><input type="checkbox" id="converter"> Allow Converter resource swaps</label>
+            <div id="custom-recipes" class="custom-recipes" hidden>
+              <input id="alt-filter" placeholder="Filter alternates" aria-label="Filter alternate recipes">
+              <div id="alt-list" class="alt-list"></div>
+            </div>
+          </details>
+
+          <details class="group" open>
+            <summary>Optimise for</summary>
+            <div class="seg" role="radiogroup" aria-label="Optimise for">
+              <label><input type="radio" name="mode" value="resources" checked><span>Fewest resources</span></label>
+              <label><input type="radio" name="mode" value="balanced"><span>Balanced</span></label>
+              <label><input type="radio" name="mode" value="power"><span>Least power</span></label>
+            </div>
+          </details>
+          </div>
+
+          <details class="group savegroup" open>
+            <summary>Your save</summary>
+            <div id="save-info">
+              <p class="hint-text" style="margin-top:0">Load your save and the planner skips the nodes you already mine, sets your unlocks, and shows your factories, railways and stations on the map. The file is read in your browser; nothing is uploaded.</p>
+            </div>
+            <label class="btn filebtn">Load my save (.sav)<input type="file" id="save-file" accept=".sav" hidden></label>
+            <p class="save-progress" id="save-progress" role="status"></p>
+            <details class="savehelp"><summary>Where are my saves?</summary>
+              <p>On Windows: press <b>Win+R</b>, paste <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames</code> and open the folder with the long number. Each <code>.sav</code> file is one save; the newest is usually your autosave. On Steam Deck or Linux: <code>~/.local/share/Steam/steamapps/compatdata/526870/pfx/drive_c/users/steamuser/AppData/Local/FactoryGame/Saved/SaveGames</code>.</p>
+            </details>
+          </details>
+
+          <details class="group stagegroup" open>
+            <summary>Next game stage</summary>
+            <div id="stage-info"><p class="hint-text" style="margin-top:0">Loading the Space Elevator phases…</p></div>
+          </details>
+
+          <details class="group" open>
+            <summary>What you have unlocked</summary>
+            <div class="grid2">
+              <label>Miner
+                <select id="miner-tier"><option value="1">Mk.1</option><option value="2">Mk.2</option><option value="3" selected>Mk.3</option></select>
+              </label>
+              <label>Max clock
+                <select id="max-clock"><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="2.5" selected>250%</option></select>
+              </label>
+            </div>
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="tech-truck" checked> Trucks</label>
+              <label class="check"><input type="checkbox" id="tech-train" checked> Trains</label>
+              <label class="check"><input type="checkbox" id="tech-drone" checked> Drones</label>
+            </div>
+            <label class="check factory-only" title="Every route beyond the factory yard (250 m) uses a vehicle"><input type="checkbox" id="vehicles-only"> Vehicles only: no long belts or pipes</label>
+          </details>
+        </div>
+        <div class="design-bar">
+          <button class="primary" id="design">Design my factory</button>
+        </div>
+      </aside>
+
+      <div class="mapwrap" aria-label="Map">
+        <div class="maptools" role="toolbar" aria-label="Map tools">
+          <div class="toolgroup">
+            <button class="tool" data-tool="select" aria-pressed="true" title="Click anything on the map for details; drag to pan">Select</button>
+            <button class="tool" data-tool="site" aria-pressed="false" title="Click the map to place the factory yourself">Place factory</button>
+            <button class="tool" data-tool="box" aria-pressed="false" title="Drag over an area to choose nodes (Alt or Shift: remove)">Box select</button>
+            <button class="tool" data-tool="measure" aria-pressed="false" title="Measure distances and rail length">Measure</button>
+            <button class="tool" data-tool="node" aria-pressed="false" title="Click the map to add a custom node">Add node</button>
+          </div>
+          <div class="toolgroup node-opts" id="node-opts" hidden>
+            <label class="sr" for="node-res">Resource</label>
+            <select id="node-res"></select>
+            <label class="sr" for="node-purity">Purity</label>
+            <select id="node-purity"><option value="impure">Impure</option><option value="normal" selected>Normal</option><option value="pure">Pure</option></select>
+          </div>
+          <div class="toolgroup" id="measure-opts" hidden>
+            <button class="tool" id="measure-clear">Clear</button>
+          </div>
+          <div class="toolgroup mapsearch">
+            <label class="sr" for="map-search">Search the map</label>
+            <input id="map-search" type="search" placeholder="Search: iron, outpost B, station, 1200, -300" autocomplete="off" role="combobox" aria-controls="map-results" aria-expanded="false">
+            <ul id="map-results" class="map-results" role="listbox" hidden></ul>
+          </div>
+          <div class="toolgroup right">
+            <button class="tool" id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
+            <button class="tool icon" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+            <button class="tool icon" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+            <button class="tool" id="zoom-fit" title="Show the whole map">Fit</button>
+          </div>
+        </div>
+        <p class="tool-hint" id="tool-hint" hidden></p>
+        <div class="layers" id="layers" hidden>
+          <p class="layers-h" style="margin-top:0">Map style</p>
+          <div class="seg seg3" role="radiogroup" aria-label="Map style">
+            <label><input type="radio" name="maplayer" value="map" checked><span>In-game map</span></label>
+            <label><input type="radio" name="maplayer" value="biome"><span>Biomes</span></label>
+            <label><input type="radio" name="maplayer" value="sketch"><span>Plain</span></label>
+          </div>
+          <p class="layers-h">Colour the tracks</p>
+          <div class="seg seg2" role="radiogroup" aria-label="Track colours">
+            <label><input type="radio" name="trackcol" value="direction" checked><span>By direction</span></label>
+            <label><input type="radio" name="trackcol" value="blocks"><span>By signal block</span></label>
+          </div>
+          <p class="layers-h">Show</p>
+          <div class="checks two">
+            <label class="check"><input type="checkbox" id="opt-icons" checked> Node pictures</label>
+            <label class="check"><input type="checkbox" id="opt-labels" checked> Labels</label>
+            <label class="check"><input type="checkbox" id="opt-grid" checked> 1 km grid</label>
+            <label class="check"><input type="checkbox" id="opt-animate" checked> Moving flow</label>
+          </div>
+          <label class="check"><input type="checkbox" id="only-used"> Only nodes the plan uses</label>
+          <p class="layers-h">Resources</p>
+          <div class="chips" id="res-chips"></div>
+          <p class="fine" style="margin-bottom:0">Map pictures: Satisfactory Wiki. Purity: <span class="pur impure"></span> impure <span class="pur normal"></span> normal <span class="pur pure"></span> pure (one to three dots under a node when zoomed in).</p>
+        </div>
+        <canvas id="map" tabindex="0" aria-label="Map of the world with resource nodes. Hover anything for a summary; click it for details and actions."></canvas>
+        <div class="tooltip" id="tooltip" role="status" hidden></div>
+        <div class="popup" id="popup" role="dialog" aria-label="Details" hidden></div>
+        <div class="map-flash" id="map-flash" role="status" hidden></div>
+        <div class="design-card" id="design-card" aria-live="polite" hidden></div>
+        <div class="hint" id="first-hint">
+          <strong>All 459 resource nodes and the oil and nitrogen wells are on the map.</strong>
+          Add what you want to make on the left and press <em>Design my factory</em>. The planner picks the nodes and places the factory for you.
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="coords" id="coords"></div>
+      </div>
+
+      <aside class="panel details" aria-label="Plan details">
+        <nav class="subtabs" role="tablist" aria-label="Plan detail sections">
+          <button role="tab" aria-selected="true" data-sub="summary">Summary</button>
+          <button role="tab" aria-selected="false" data-sub="flow">Flow</button>
+          <button role="tab" aria-selected="false" data-sub="steps">Machines</button>
+          <button role="tab" aria-selected="false" data-sub="transport">Logistics</button>
+          <button role="tab" aria-selected="false" data-sub="platform">Blueprints</button>
+          <button role="tab" aria-selected="false" data-sub="ai">AI advisor</button>
+          <button role="tab" aria-selected="false" data-sub="world" hidden>World</button>
+          <button role="tab" aria-selected="false" data-sub="nodes">Nodes</button>
+        </nav>
+        <div class="sub" id="sub-summary"></div>
+        <div class="sub" id="sub-flow" hidden></div>
+        <div class="sub" id="sub-steps" hidden></div>
+        <div class="sub" id="sub-transport" hidden></div>
+        <div class="sub" id="sub-platform" hidden>
+          <div id="platform-info"></div>
+        </div>
+        <div class="sub" id="sub-ai" hidden></div>
+        <div class="sub" id="sub-world" hidden></div>
+        <div class="sub" id="sub-nodes" hidden></div>
+      </aside>
+      <nav class="phonenav" aria-label="Screens">
+        <button type="button" data-pane="plan" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" /></svg><span>Plan</span></button>
+        <button type="button" data-pane="map" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" /></svg><span>Map</span></button>
+        <button type="button" data-pane="details" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5" /></svg><span>Details</span></button>
+      </nav>
+    </section>
+
+    <!-- ITEMS -->
+    <section class="view db" id="view-items" hidden>
+      <aside class="panel list">
+        <label class="sr" for="item-search">Search items</label>
+        <input id="item-search" class="search" placeholder="Search all items" autocomplete="off">
+        <ul id="item-index" class="index"></ul>
+      </aside>
+      <article class="panel reader" id="item-detail"></article>
+    </section>
+
+    <!-- MACHINES -->
+    <section class="view db" id="view-machines" hidden>
+      <aside class="panel list">
+        <ul id="machine-index" class="index"></ul>
+      </aside>
+      <article class="panel reader" id="machine-detail"></article>
+    </section>
+
+    <!-- GUIDE -->
+    <section class="view railkit" id="view-railkit" hidden>
+      <article class="panel reader kitpage" id="railkit"></article>
+    </section>
+
+    <section class="view viewer" id="view-viewer" hidden>
+      <article class="panel reader kitpage" id="bpview"></article>
+    </section>
+
+    <section class="view guide" id="view-guide" hidden>
+      <article class="panel reader prose">
+        <h1>How Satismapdesign works</h1>
+        <p class="lede">You say what you want to make and how fast. It works out the whole production chain, picks real resource nodes, places the factory, and plans how everything gets there.</p>
+        <h2>Production chain</h2>
+        <p>Every recipe in the game (standard, alternate and Converter) goes into a linear program. The solver finds the cheapest mix of recipes that hits your targets. "Cheapest" depends on what you optimise for: fewest raw resources (scarce ores weigh more), least power, or a balance. Byproducts like Heavy Oil Residue are tracked and reported. The <em>Flow</em> tab draws the whole chain.</p>
+        <h2>Resource nodes and the factory site</h2>
+        <p>The map shows the real in-game map with all 459 resource nodes and the oil and nitrogen resource wells. The planner tries dozens of starting points. From each, it takes the nearest and purest nodes and moves the factory to where total hauling (rate × distance) is smallest, then keeps the best result. Click a node to exclude it if you have already used it, or place the factory yourself.</p>
+        <h2>The map</h2>
+        <p>Click anything on the map, a node, outpost, route, station, the factory, a rail segment or the hub, for a card with details, pictures and actions such as switching a route to another vehicle or copying a station name. Search the map by resource, outpost, station name or coordinates; measure distances and rail length; drag a box over nodes to include or exclude them; and change the map style under <em>Layers</em>.</p>
+        <h2>Transport</h2>
+        <p>Used nodes close together form an outpost. Each outpost gets one route to the factory, picked by distance and volume:</p>
+        <ul>
+          <li>Belts and pipes for short hauls (600 m or less), and for heavy flow under 1 km.</li>
+          <li>Drones for low volume (about 2 stacks a minute or less) over 800 m or more.</li>
+          <li>Trains for 400+ items a minute over 1.2 km or more, and long fluid hauls.</li>
+          <li>Trucks for medium volume and distance.</li>
+        </ul>
+        <p>The <em>Logistics</em> tab shows every option with vehicle counts and round-trip times, so you can choose differently. Each route also shows its buildings from node to factory as pictures, a timetable with how full each trip is, how long the buffer at the factory lasts, its power, and the parts to craft. Since game 1.2, Fluid Trucks (3,200 m³) carry fluids by road and a Freight Car holds 2,400 m³.</p>
+        <h2>Platform</h2>
+        <p>Machines are grouped by recipe into manifold rows on square floors of 8 m foundations, with a 6 m belt corridor per row. Open the <em>Platform</em> tab to see each floor.</p>
+        <h2>AI advisor</h2>
+        <p>The optimiser is maths and runs in your browser. The AI advisor adds judgement: it reviews the plan with Claude, suggests a build order, flags problems and can propose a different site. It needs your own Anthropic API key, which is sent only to the Anthropic API and stored only if you tick <em>Remember key</em>.</p>
+        <h2>Blueprints</h2>
+        <p>The <em>Blueprints</em> tab writes real blueprint files for every solid recipe row: machines with recipe and clock set, splitter and merger manifolds, belts, power poles and wires, sized for your Blueprint Designer. A placement plan shows where every module goes on your foundations, 1:1. Fluid rows get pipe-junction manifolds, and every train route gets station blueprints.</p>
+        <h2>World mining</h2>
+        <p>Switch the planner to <em>World mining</em> to bring the ore, oil and nitrogen nodes you choose (by resource and purity, by clicking them or with <em>Box select</em>, or simply all of them) to one hub, using trains, drones or both. You get the rail network, every station, train and drone, station blueprints, and the parts to craft for it all.</p>
+        <h2>Max-out numbers</h2>
+        <p>The <em>Items</em> and <em>Machines</em> tabs list inputs and outputs per minute at 100%, at 250% (three Power Shards), and at 250% with every Somersloop slot filled (double output, four times the power).</p>
+        <h2>Power plant, viewer and next stage</h2>
+        <p>Every factory design includes a power plant (coal, fuel, turbofuel or nuclear) with its generators, fuel, water, nodes and a power line to the factory; pick the kind under <em>Summary → Power plant</em>. The <em>Viewer</em> tab opens any blueprint file to show it in 3D with its parts and cost. <em>Next game stage</em> on the left plans a factory for your next Space Elevator phase, and with your save loaded it says which phase you're on, which milestones to buy and how much of your plan is already built.</p>
+        <h2>Your save and several factories</h2>
+        <p>Under <em>Your save</em>, load a <code>.sav</code> file: the planner skips the nodes you already mine, can copy your unlocks, and shows your factories, railways and stations in purple. The file is read in your browser and never uploaded. With <em>+ New factory</em> you can plan more factories in the same world; they never share a node, and a factory can take its ores and oil straight from a world-mining hub.</p>
+        <h2>Rail kit</h2>
+        <p>The <em>Rail kit</em> tab has prebuilt railway corridors as blueprints: double track on foundations with a hypertube, street lights, a power line and, if you like, a street on top. They come as straights, curves to the left and right, a hypertube entrance and a bridge deck, each with a 3D picture, a top view and a cross-section. Station pieces have 1 to 8 platforms beside a bypass, with containers or fluid buffers and a hypertube to the platform. There are also picture guides for junctions, roundabouts, stations and signals.</p>
+        <h2>Community</h2>
+        <p>Satismapdesign has a home on <a href="https://github.com/Destinyx350/Satismapdesign/discussions" target="_blank" rel="noopener">GitHub Discussions</a>:</p>
+        <ul>
+          <li><a href="https://github.com/Destinyx350/Satismapdesign/discussions/categories/show-and-tell" target="_blank" rel="noopener">Show and tell</a>: share your factories and world-mining plans. The <em>Share on GitHub</em> button in the Summary and World tabs fills the post in for you, with a link that opens your exact plan.</li>
+          <li><a href="https://github.com/Destinyx350/Satismapdesign/discussions/categories/q-a" target="_blank" rel="noopener">Q&amp;A</a>: ask how something works, or report a blueprint that doesn't load.</li>
+          <li><a href="https://github.com/Destinyx350/Satismapdesign/discussions/categories/ideas" target="_blank" rel="noopener">Ideas</a>: suggest what it should do next.</li>
+        </ul>
+        <p>The full documentation is in the <a href="https://github.com/Destinyx350/Satismapdesign/wiki" target="_blank" rel="noopener">wiki</a>.</p>
+        <h2>Credits</h2>
+        <p class="fine">Fan-made tool, not affiliated with Coffee Stain Studios. Satisfactory is a trademark of Coffee Stain Studios. Item pictures and the map are game art owned by Coffee Stain Studios. They are shown from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a>, which hosts them, and are not part of this project. Game data (1.2) comes from the <a href="https://satisfactory.wiki.gg/">Satisfactory Wiki</a> data pages (CC BY-NC-SA 4.0), with extraction rates from <a href="https://github.com/greeny/SatisfactoryTools">SatisfactoryTools</a> (MIT). Node positions come from <a href="https://github.com/rockfactory/satisfactory-logistics">satisfactory-logistics</a> (MIT). Blueprints are written with <a href="https://github.com/etothepii4/satisfactory-file-parser">satisfactory-file-parser</a> (MIT).</p>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="flow-dialog" class="flow-dialog" aria-label="Production chain">
+    <div class="flow-dialog-head">
+      <h2>Production chain</h2>
+      <span class="spacer"></span>
+      <button class="btn" id="flow-close">Close</button>
+    </div>
+    <div class="flowwrap big" id="flow-big"></div>
+  </dialog>
+
+  <dialog id="import-dialog">
+    <form method="dialog" class="import">
+      <h2>Import custom nodes</h2>
+      <p>Paste JSON or CSV. Coordinates are in metres; values above 10,000 are treated as centimetres (Unreal units) and converted.</p>
+      <pre class="example">resource,purity,x,y
+iron,pure,-1200,850
+copper,normal,-900,1020</pre>
+      <label class="sr" for="import-text">Nodes</label>
+      <textarea id="import-text" rows="9" placeholder='[{"resource":"iron","purity":"pure","x":-1200,"y":850}]'></textarea>
+      <p class="error" id="import-error" role="alert"></p>
+      <div class="row">
+        <span class="spacer"></span>
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button value="ok" class="btn accent" id="import-ok">Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
