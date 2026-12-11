@@ -828,7 +828,22 @@ export class MapView {
         ctx.fillRect(-L / 2 - 2, -Wd / 2 - 2, L + 4, Wd + 4);
         ctx.fillStyle = col;
         if (g.mode === "drone") { ctx.beginPath(); ctx.arc(0, 0, Wd / 2, 0, Math.PI * 2); ctx.fill(); }
-        else ctx.fillRect(-L / 2, -Wd / 2, L, Wd);
+        else if (g.mode === "train" && g.platforms?.length) {
+          // the Train Station, then one platform per car in the item's colour (the locomotive stops at the station)
+          const units = g.platforms.length + 1, seg = L / units;
+          const dir = end === "factory" ? -1 : 1;   // trains arrive at the factory from the outpost side
+          for (let i = 0; i < units; i++) {
+            const x0 = dir > 0 ? L / 2 - (i + 1) * seg : -L / 2 + i * seg;
+            const p = g.platforms[i - 1];
+            ctx.fillStyle = i === 0 ? "#ffb547" : RESOURCE_COLORS[p.res] || (p.fluid ? "#00b4d8" : "#e5533d");
+            ctx.fillRect(x0 + 0.6, -Wd / 2, seg - 1.2, Wd);
+            if (i > 0 && p.fluid) { ctx.fillStyle = "rgba(0,180,216,.9)"; ctx.fillRect(x0 + 0.6, Wd / 6, seg - 1.2, Wd / 3); }
+            if (i > 0 && seg >= 14 && z > 0.9) {
+              const img = canvasIcon(p.res, () => this.draw());
+              if (img && img.complete && img.naturalWidth) { const sz = Math.min(seg - 2, Wd + 6); ctx.save(); ctx.translate(x0 + seg / 2, 0); ctx.rotate(-(g.mode === "train" ? ang : 0)); ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz); ctx.restore(); }
+            }
+          }
+        } else ctx.fillRect(-L / 2, -Wd / 2, L, Wd);
         ctx.restore();
         this.addHit("station", key, { route: g, name, end }, { c: [s.x, s.y, Math.max(10, L / 2 + 2)] }, 5);
         if (z > 0.75) buildingBadge(ctx, `bld:${{ train: "Train Station", truck: "Truck Station", drone: "Drone Port" }[g.mode]}`, s.x - 12, s.y - 30, 24, col, () => this.draw());
@@ -991,12 +1006,24 @@ export class MapView {
       const st = g.j.station;
       const o = w.outposts.find((x) => x.id === g.j.id);
       const leg = g.legs[g.legs.length - 1];
-      if (!st.hub) drawStation(ctx, g.at, leg, g.R, S, {
-        length: trainLength(st.platforms || 1),
-        platforms: st.platforms,
-        fluid: o?.platforms?.map((p) => p.fluid),
-        bays: st.bays || 0,
-      });
+      if (!st.hub) {
+        const stHot = this.isHot("wstation", g.j.id);
+        const geo = drawStation(ctx, g.at, leg, g.R, S, {
+          length: trainLength(st.platforms || 1),
+          platforms: st.platforms,
+          cars: o?.platforms?.map((p) => ({ res: p.res, fluid: p.fluid, colour: RESOURCE_COLORS[p.res] || (p.fluid ? "#00b4d8" : "#e5533d") })),
+          bays: st.bays || 0,
+          trains: o?.trains || st.trains,
+          trip: o?.trip,
+          dwell: 30,
+          t: anim && S.z > 0.06 ? this.t * 7 : null,
+          icon: (res) => canvasIcon(res, () => this.draw()),
+        });
+        if (stHot) { ctx.beginPath(); ctx.arc(geo.centre.x, geo.centre.y, geo.radius + 6, 0, Math.PI * 2); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke(); }
+        if (o) {
+          this.addHit("wstation", g.j.id, o, { c: [geo.centre.x, geo.centre.y, geo.radius] }, 4.5);
+        }
+      }
       drawJunction(ctx, g.at, g.legs, g.R, S, { conn: g.j.conn, kind: g.j.kind, stations: st.stations });
       this.addHit("junction", g.j.point, g.j, { c: [g.at.x, g.at.y, g.R + 4] }, 4);
     }

@@ -343,43 +343,176 @@ export function drawJunction(ctx, J, legs, R, S, opt = {}) {
   if (S.detail >= 1 && opt.signals !== false) for (const [p, k] of signals) signal(ctx, p, k, S);
 }
 
-/** A station at the end of a leg: the pair merges into one platform track. */
+/**
+ * When trains are at a station: arrivals every trip/trains seconds (with a little
+ * bunching, as in game), one train at a time at the platforms, the rest waiting
+ * in the bays (or at the entry signal when there are none). Times in game seconds.
+ * Returns, for time t, every train near the station:
+ * { k, phase: "arriving"|"waiting"|"entering"|"loading"|"leaving", u (0..1 through the phase), bay }.
+ */
+export function stationSchedule(o, t) {
+  const trains = Math.max(1, o.trains || 1);
+  const dwell = o.dwell || 30;
+  const h = Math.max(dwell * 1.05, (o.trip || 300) / trains);   // headway between arrivals
+  const approach = o.approach || 20, enter = o.enter || 8, leave = o.leave || 22;
+  const bays = o.bays || 0;
+  const jitter = (k) => { let x = Math.imul((k + 7919) ^ 0x9e3779b9, 2654435761) >>> 0; x = (x ^ (x >>> 15)) >>> 0; return ((x % 1000) / 1000 - 0.5) * 0.8 * h; };
+  const k1 = Math.floor(t / h) + 1, k0 = k1 - 10;
+  let free = -Infinity;
+  const out = [];
+  const waitingAt = [];
+  for (let k = k0; k <= k1; k++) {
+    const arr = k * h + jitter(k);
+    const start = Math.max(arr, free);                 // the platform is free again
+    const end = start + enter + dwell;
+    free = end;
+    // which bay: the first one no earlier waiting train still holds
+    let bay = 0;
+    if (start > arr) {
+      const used = new Set(waitingAt.filter((w) => w.until > arr).map((w) => w.bay));
+      bay = 0;                                         // 0: at the entry signal, when every bay is taken
+      for (let b = 1; b <= bays; b++) if (!used.has(b)) { bay = b; break; }
+      waitingAt.push({ bay, until: start });
+    }
+    let phase = null, u = 0;
+    if (t >= arr - approach && t < arr) { phase = "arriving"; u = (t - (arr - approach)) / approach; }
+    else if (t >= arr && t < start) { phase = "waiting"; u = (t - arr) / (start - arr); }
+    else if (t >= start && t < start + enter) { phase = "entering"; u = (t - start) / enter; }
+    else if (t >= start + enter && t < end) { phase = "loading"; u = (t - start - enter) / dwell; }
+    else if (t >= end && t < end + leave) { phase = "leaving"; u = (t - end) / leave; }
+    if (phase) out.push({ k, phase, u, bay, waits: start > arr });
+  }
+  return out;
+}
+
+/**
+ * A station at the end of a leg, as built: trains arrive on the blue track,
+ * wait their turn in the bays beside it, stop at the platforms (one train at a
+ * time), turn on a loop and leave loaded on the orange track. Signals at the
+ * entry and at each bay. opt: { length (train, m), platforms, cars: [{ colour,
+ * fluid, res }], bays, trains, trip, dwell, t (animation time, s), icon(res) }.
+ * Returns where to click: { centre, radius }.
+ */
 export function drawStation(ctx, J, leg, R, S, opt) {
   const u = leg.u, n = right(u);
   const o = S.ds / 2;
-  const startOut = add(add(J, u, R), n, o), startIn = add(add(J, u, R), n, -o);
-  const merge = add(J, u, R + Math.max(8, S.ds * 2.2));
-  const end = add(merge, u, Math.max(16, opt.length * S.z));
-  const col = opt.colour || "#9aa6b2";
-  track(ctx, bezier(startOut, add(startOut, u, S.ds), add(merge, u, -S.ds), merge), col, S);
-  track(ctx, bezier(merge, add(merge, u, -S.ds), add(startIn, u, S.ds), startIn), col, S);
-  track(ctx, [merge, end], col, S);
-  // the station building and platforms beside the track
-  const w = Math.max(4, S.bw * 1.6);
-  const side = add(n, { x: 0, y: 0 }, 1);
-  ctx.save();
-  ctx.translate(merge.x, merge.y);
-  ctx.rotate(Math.atan2(u.y, u.x));
-  const len = Math.hypot(end.x - merge.x, end.y - merge.y);
-  ctx.fillStyle = "rgba(20,24,30,.92)";
-  ctx.fillRect(0, S.bw / 2 + 1, len, w + 2);
-  const pl = Math.max(1, opt.platforms + 1);
-  for (let k = 0; k < pl; k++) {
-    ctx.fillStyle = k === 0 ? "#ffb547" : opt.fluid?.[k - 1] ? "#00b4d8" : "#e5533d";
-    ctx.fillRect((len * k) / pl + 1, S.bw / 2 + 2, len / pl - 2, w);
+  const at = (x, y) => ({ x: J.x + u.x * x + n.x * y, y: J.y + u.y * x + n.y * y });
+  const cars = opt.cars || Array.from({ length: opt.platforms || 0 }, (_, i) => ({ fluid: opt.fluid?.[i] }));
+  const bays = Math.max(0, opt.bays || 0);
+  const g = Math.max(S.ds * 1.1, S.bw + 2.5);                    // between parallel station tracks
+  const Lst = Math.max(18, (opt.length || 48) * S.z);             // one train
+  const lead = Math.max(5, 10 * S.z);
+  const sw = Math.max(9, 34 * S.z, g * Math.max(1, bays) * 1.4);  // room for the switches
+  const loopL = Math.max(12, 40 * S.z);
+  // x positions along the station leg
+  const x0 = R, xa = R + lead, xb0 = xa + sw, xb1 = xb0 + Lst, xp0 = xb1 + sw * (bays ? 1 : 0.4), xp1 = xp0 + Lst + 4;
+  const xl = xp1 + loopL;
+  const inC = DIR_COLOURS.out[0], outC = DIR_COLOURS.in[0];       // arriving: towards the station; leaving: towards the hub
+  // the paths, as screen polylines
+  const arrive = [at(x0, o), at(xa, o)];
+  const mainOn = [at(xa, o), at(xp0, o)];
+  const bayPath = (b) => b === 0 ? mainOn : [
+    ...bezier(at(xa, o), at(xa + sw * 0.5, o), at(xb0 - sw * 0.5, o + b * g), at(xb0, o + b * g), 10),
+    at(xb1, o + b * g),
+    ...bezier(at(xb1, o + b * g), at(xb1 + sw * 0.5, o + b * g), at(xp0 - sw * 0.5, o), at(xp0, o), 10).slice(1),
+  ];
+  const platform = [at(xp0, o), at(xp1, o)];
+  const loop = [...bezier(at(xp1, o), at(xl, o + loopL * 0.35), at(xl, -o - loopL * 0.35), at(xp1, -o), 18)];
+  const depart = [at(xp1, -o), at(x0, -o)];
+  // tracks
+  const dim = (c) => (S.detail >= 1 ? c : "#9aa6b2");
+  track(ctx, arrive, dim(inC), S);
+  for (let b = 1; b <= bays; b++) track(ctx, bayPath(b), dim(inC), S);
+  track(ctx, mainOn, dim(inC), S);
+  track(ctx, platform, "#ffe14a", S);
+  track(ctx, loop, dim(outC), S);
+  track(ctx, depart, dim(outC), S);
+  if (S.detail >= 1) {
+    arrow(ctx, at((x0 + xa) / 2 + 2, o), u, Math.max(3, S.bw * 0.9));
+    arrow(ctx, at((xp0 + x0) / 2, -o), { x: -u.x, y: -u.y }, Math.max(3, S.bw * 0.9));
   }
-  ctx.restore();
-  // waiting bays beside the approach
-  if (opt.bays && S.detail >= 1) for (let b = 1; b <= opt.bays; b++) {
-    const s0 = add(add(J, u, R + 4), n, -(o + b * S.pair * 0.9)), s1 = add(s0, u, Math.max(14, (opt.length * 0.8) * S.z));
-    track(ctx, [s0, s1], "#7f8b96", S);
+  // the station building and one platform per car beside the platform track; the locomotive stops at the building
+  const pw = Math.max(5, S.bw * 1.9);
+  const units = cars.length + 1;
+  const seg = (xp1 - xp0) / units;
+  const side = o + S.bw / 2 + 1.5;
+  const quad = (xa_, xb_, y0, y1, fill, stroke) => {
+    const c = [at(xa_, y0), at(xb_, y0), at(xb_, y1), at(xa_, y1)];
+    ctx.beginPath(); c.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  };
+  quad(xp0 - 1, xp1 + 1, side - 1, side + pw + 1, "rgba(15,19,24,.94)");
+  for (let i = 0; i < units; i++) {
+    // unit 0 (the Train Station) at the front, at xp1; the cars' platforms behind it
+    const xb = xp1 - i * seg, xa_ = xb - seg;
+    const car = cars[i - 1];
+    const fill = i === 0 ? "#ffb547" : car?.colour || (car?.fluid ? "#00b4d8" : "#e5533d");
+    quad(xa_ + 0.8, xb - 0.8, side, side + pw, fill, "rgba(0,0,0,.55)");
+    if (i > 0 && car?.fluid && S.detail >= 1) quad(xa_ + 0.8, xb - 0.8, side + pw * 0.62, side + pw, "rgba(0,180,216,.85)");
+    if (i > 0 && opt.icon && car?.res && S.detail >= 2 && seg >= 13) {
+      const img = opt.icon(car.res);
+      const c = at((xa_ + xb) / 2, side + pw / 2), sz = Math.min(seg - 3, pw + 6);
+      if (img && img.complete && img.naturalWidth) { ctx.fillStyle = "rgba(15,19,24,.75)"; ctx.fillRect(c.x - sz / 2, c.y - sz / 2, sz, sz); ctx.drawImage(img, c.x - sz / 2, c.y - sz / 2, sz, sz); }
+    }
   }
   if (S.detail >= 1) {
-    signal(ctx, add(startIn, n, -(S.bw / 2 + 7)), "B", S);
-    signal(ctx, add(add(J, u, R - 2), n, o + S.bw / 2 + 7), "P", S);
+    const c = at(xp1 - seg / 2, side + pw / 2);
+    ctx.fillStyle = "#2a1a00"; ctx.font = `800 ${Math.max(8, Math.min(13, pw))}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText("S", c.x, c.y + Math.max(3, Math.min(13, pw)) * 0.36); ctx.textAlign = "left";
   }
-  void side;
-  return { end, merge };
+  // signals: a path signal at the entry and at the end of each bay, a block signal after the platforms and where trains leave
+  if (S.detail >= 1) {
+    signal(ctx, at(xa - 4, o + S.bw / 2 + 6), "P", S);
+    for (let b = 1; b <= bays; b++) signal(ctx, at(xb1 + 2, o + b * g + S.bw / 2 + 5), "P", S);
+    signal(ctx, at(xp1 + 3, o + S.bw / 2 + 6), "B", S);
+    signal(ctx, at(x0 + 3, -o - (S.bw / 2 + 6)), "B", S);
+  }
+  // trains: arriving, waiting in a bay, pulling in, loading (cars fill up), leaving loaded
+  if (opt.t != null && opt.trains) {
+    const L = Lst - 2;
+    const width = Math.max(1.4, Math.min(S.bw + 0.4, S.ds * 0.75));
+    const line = (pts, colour, w) => { if (pts.length < 2) return; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.stroke(); };
+    const drawTrain = (path, front, fill) => {
+      // fill: 0 empty .. 1 loaded; the locomotive at the front
+      const back = front - L;
+      ctx.lineCap = "round";
+      line(slice(path, back, front), "rgba(10,14,18,.95)", width + 1.6);
+      const per = (L - 5) / Math.max(1, cars.length);
+      for (let i = 0; i < cars.length; i++) {
+        const c0 = back + i * per, c1 = c0 + per - 0.8;
+        const car = cars[cars.length - 1 - i];
+        line(slice(path, c0, c1), "#e8eef5", width);
+        if (fill > 0) line(slice(path, c0, c0 + (c1 - c0) * Math.min(1, fill)), car?.colour || "#ffd27a", width);
+      }
+      line(slice(path, front - 5, front), "#e5533d", width);
+      ctx.lineCap = "butt";
+    };
+    const cat = (...ps) => ps.reduce((a, p) => a.concat(a.length ? p.slice(1) : p), []);
+    const sched = stationSchedule({ trains: opt.trains, trip: opt.trip, dwell: opt.dwell, bays }, opt.t);
+    for (const tr of sched) {
+      const via = bayPath(tr.waits ? tr.bay : 0);
+      const path = cat(arrive, via, platform, loop, depart);
+      const dIn = polyLength(arrive);
+      const dWait = tr.bay ? dIn + polyLength(via.slice(0, 12)) - 1 : dIn - 2;   // bay end, or the entry signal
+      const dStop = dIn + polyLength(via) + polyLength(platform) - 2;
+      const dEnd = polyLength(path) + L;
+      const stopAt = tr.waits ? Math.max(L * 0.3, dWait) : dStop;
+      let front, fill = 0;
+      if (tr.phase === "arriving") front = Math.min(stopAt, L * 0.3 + (stopAt - L * 0.3) * tr.u);
+      else if (tr.phase === "waiting") front = stopAt;
+      else if (tr.phase === "entering") front = (tr.waits ? stopAt : dStop - 1) + (dStop - (tr.waits ? stopAt : dStop - 1)) * tr.u;
+      else if (tr.phase === "loading") { front = dStop; fill = tr.u; }
+      else { front = dStop + (dEnd - dStop) * tr.u; fill = 1; }
+      drawTrain(path, front, fill);
+      if (tr.phase === "waiting" && S.detail >= 1) {
+        const q = pointAt(path, front - L / 2);
+        ctx.fillStyle = "rgba(255,225,74,.95)"; ctx.font = "700 9px 'Barlow Semi Condensed', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("waiting", q.x + n.x * (S.bw + 7), q.y + n.y * (S.bw + 7) + 3); ctx.textAlign = "left";
+      }
+    }
+  }
+  const mid = at((x0 + xl) / 2, (o + bays * g) / 2);
+  return { end: at(xl, 0), merge: at(xp0, o), centre: mid, radius: Math.max((xl - x0) / 2, 10), box: [at(x0, -o - 6), at(xl, o + bays * g + pw + 8)] };
 }
 
 /** Directions of the legs at a junction, plus a free direction for its station track. */

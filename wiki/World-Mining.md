@@ -81,6 +81,8 @@ For each train outpost:
 
 Each station has one platform per car, in train order, set to **Load** at the outpost and **Unload** at the hub.
 
+On the map each outpost's station is drawn as built: trains arrive on the **blue** track, the next train waits its turn in a **waiting bay** beside it while the platforms are busy (never two trains at the platforms), the platforms show each car's item, the locomotive stops at the Train Station (**S**), and the train turns on a loop and leaves loaded on the **orange** track. A path signal guards the entry and the end of each bay; block signals follow the platforms and the loop. Trains on the map stop, load (their cars fill with the item's colour) and leave on the real timetable, sped up. Click a station for its platforms, timetable, waiting bays, signals, its blueprints, and a link to the [[Rail-Kit]] station pieces.
+
 ## Names
 
 | What | Pattern | Example |

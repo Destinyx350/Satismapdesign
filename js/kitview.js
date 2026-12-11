@@ -15,7 +15,26 @@ const COL = {
   light: "#ffe58a",
   wire: "#2a2f35",
   entrance: "#ff9f43",
+  station: ["#8a949c", "#6f7880", "#5d666d"],   // foundations under the station
+  deck: ["#46566a", "#38465a", "#2f3b4c"],
+  building: ["#2f6fb0", "#285d93", "#204b78"],
+  roof: ["#d8dde1", "#aeb5bb", "#959ca2"],
+  module: ["#f0a53a", "#c9852b", "#a86d22"],
+  fluidmodule: ["#7fb8d8", "#5f97b6", "#4b7c97"],
+  container: ["#f2b33d", "#cc9431", "#a97a28"],
+  tank: ["#cfe3ee", "#9fb9c7", "#86a0ae"],
+  gantry: "#3d6fae",
+  beam: "#e8892e",
+  belt: "#2b2f33",
+  beltEdge: "#ffb347",
+  pipe: "#e0e6ea",
+  guide: "#ffe14a",
+  sigP: "#ffe14a",
+  sigB: "#e8742a",
 };
+
+/** Arrival and departure colours (as on the map): orange towards the station, blue away. */
+const DIR = { in: "#ff9f43", out: "#4aa3ff" };
 
 const rotZ = (deg, x, y) => { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
 
@@ -46,6 +65,8 @@ export function drawIso(canvas, lay, opts = {}) {
   for (const p of prims) {
     if (p.k === "slab") for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const c = rotZ(p.yaw, (dx * p.len) / 2, (dy * p.wid) / 2); pts.push([m(p.x + c[0]), m(p.y + c[1]), m(p.z + p.h / 2)], [m(p.x + c[0]), m(p.y + c[1]), m(p.z - p.h / 2)]); }
     if (p.k === "light" || p.k === "pole") pts.push([m(p.x), m(p.y), m(p.z) + 10]);
+    if (p.k === "block") for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pts.push([m(p.x + (dx * p.len) / 2), m(p.y + (dy * p.wid) / 2), m(p.z + p.h / 2)]);
+    if (p.k === "gantry") pts.push([m(p.x), m(p.y + p.span[1]), m(p.z + p.h)]);
   }
   const proj = pts.map((q) => iso(...q));
   const xs = proj.map((q) => q[0]), ys = proj.map((q) => q[1]);
@@ -73,9 +94,9 @@ export function drawIso(canvas, lay, opts = {}) {
   ctx.restore();
 
   const box = (p) => {
-    const mat = p.mat === "road" ? COL.road : p.cls?.includes("8x1_01") ? COL.bridge : p.mat === "service" ? COL.service : COL.track;
+    const mat = p.look ? COL[p.look === "station" ? "building" : p.look] : p.mat === "road" ? COL.road : p.cls?.includes("8x1_01") ? COL.bridge : p.mat === "service" ? COL.service : p.mat === "station" ? COL.station : COL.track;
     const z0 = m(p.z - p.h / 2), z1 = m(p.z + p.h / 2);
-    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => { const r = rotZ(p.yaw, (dx * p.len) / 2, (dy * p.wid) / 2); return [m(p.x + r[0]), m(p.y + r[1])]; });
+    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => { const r = rotZ(p.yaw || 0, (dx * p.len) / 2, (dy * p.wid) / 2); return [m(p.x + r[0]), m(p.y + r[1])]; });
     const alpha = p.mat === "road" && opts.cutaway ? 0.55 : 1;
     ctx.globalAlpha = alpha;
     // the two side faces that face the viewer (outward normal towards +x+y)
@@ -102,6 +123,13 @@ export function drawIso(canvas, lay, opts = {}) {
   const depth = (p) => m(p.x) + m(p.y);
   const ground = prims.filter((p) => p.k === "slab" && p.mat !== "road").sort((a, b) => depth(a) - depth(b));
   for (const p of ground) box(p);
+  for (const p of prims.filter((q) => q.k === "block" && q.look === "deck").sort((a, b) => depth(a) - depth(b))) box(p);
+  // switches the player builds by hand: dashed, in the arrival colour
+  for (const g of prims.filter((p) => p.k === "guide")) {
+    ctx.setLineDash([k * 1.4, k * 1.0]);
+    polyline(g.pts.map((q) => P(m(q[0]), m(q[1]), m(q[2]) + 0.2)), COL.guide, Math.max(1.5, k * 0.6));
+    ctx.setLineDash([]);
+  }
   // 2. tracks: sleepers, then two rails
   for (const t of prims.filter((p) => p.k === "track")) {
     const ptsM = t.pts.map((q) => q.map(m));
@@ -124,7 +152,7 @@ export function drawIso(canvas, lay, opts = {}) {
     }
   }
   // 3. things standing on the deck, back to front
-  const standing = prims.filter((p) => ["support", "light", "pole", "entrance"].includes(p.k)).sort((a, b) => depth(a) - depth(b));
+  const standing = prims.filter((p) => ["support", "light", "pole", "entrance", "gantry", "tank", "signal", "belt", "pipe", "label"].includes(p.k) || (p.k === "block" && p.look !== "deck")).sort((a, b) => depth(a) - depth(b) || (a.k === "label") - (b.k === "label"));
   const tubes = prims.filter((p) => p.k === "tube");
   const drawTube = (t) => {
     const ptsM = t.pts.map((q) => q.map(m));
@@ -134,7 +162,48 @@ export function drawIso(canvas, lay, opts = {}) {
     polyline(tp.map(([x, y]) => [x, y - k * 0.6]), "rgba(255,255,255,.7)", Math.max(1, k * 0.35));
   };
   for (const p of standing) {
+    if (p.k === "belt" || p.k === "pipe") {
+      const list = p.pts.map((q) => P(m(q[0]), m(q[1]), m(q[2])));
+      polyline(list, p.k === "belt" ? COL.belt : COL.pipe, Math.max(1.5, k * (p.k === "belt" ? 1.0 : 0.8)), "butt");
+      if (p.k === "belt") { ctx.setLineDash([k * 0.5, k * 0.7]); polyline(list, COL.beltEdge, Math.max(0.8, k * 0.25), "butt"); ctx.setLineDash([]); }
+      continue;
+    }
     const x = m(p.x), y = m(p.y), z = m(p.z);
+    if (p.k === "block") { box(p); continue; }
+    if (p.k === "label") {
+      const q = P(x, y, z);
+      ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.max(10, k * 4)}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.text, q[0], q[1]); ctx.textAlign = "left";
+      continue;
+    }
+    if (p.k === "gantry") {
+      const lw = Math.max(1.4, k * 0.45);
+      const y0 = m(p.y + p.span[0]), y1 = m(p.y + p.span[1]), h = m(p.h);
+      for (const dx of [-m(p.len) / 2, m(p.len) / 2]) {
+        for (const yy of [y0, y1]) line(P(x + dx, yy, z), P(x + dx, yy, z + h), COL.gantry, lw);
+        line(P(x + dx, y0, z + h), P(x + dx, y1, z + h), COL.beam, lw * 1.6);
+      }
+      line(P(x - m(p.len) / 2, y1, z + h), P(x + m(p.len) / 2, y1, z + h), COL.gantry, lw);
+      line(P(x - m(p.len) / 2, y0, z + h), P(x + m(p.len) / 2, y0, z + h), COL.gantry, lw);
+      continue;
+    }
+    if (p.k === "tank") {
+      const r = m(p.r), h = m(p.h), rx = r * k * 1.2247, ry = r * k * 0.7071;
+      const b = P(x, y, z), t = P(x, y, z + h);
+      ctx.fillStyle = COL.tank[1]; ctx.fillRect(b[0] - rx, t[1], rx * 2, b[1] - t[1]);
+      ctx.beginPath(); ctx.ellipse(b[0], b[1], rx, ry, 0, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = COL.tank[0]; ctx.beginPath(); ctx.ellipse(t[0], t[1], rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 0.8; ctx.stroke();
+      continue;
+    }
+    if (p.k === "signal") {
+      const base = P(x, y + 2.2, z), head = P(x, y + 2.2, z + 4.5);
+      line(base, head, "#9aa2a8", Math.max(1.2, k * 0.3));
+      ctx.fillStyle = p.t === "P" ? COL.sigP : COL.sigB; ctx.strokeStyle = "#2a1a00"; ctx.lineWidth = 1;
+      const r = Math.max(4, k * 1.1);
+      ctx.beginPath(); if (p.t === "P") ctx.arc(head[0], head[1], r, 0, Math.PI * 2); else ctx.rect(head[0] - r, head[1] - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = p.t === "P" ? "#2a1a00" : "#fff"; ctx.font = `800 ${Math.max(7, r * 1.3)}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.t, head[0], head[1] + r * 0.45); ctx.textAlign = "left";
+      continue;
+    }
     if (p.k === "support") {
       line(P(x, y, z), P(x, y, z + m(p.h) - 1.2), "#9aa2a8", Math.max(1.5, k * 0.5));
       const ring = P(x, y, z + m(p.h));
@@ -188,17 +257,45 @@ export function drawTop(canvas, lay, opts = {}) {
   for (const p of lay.prims.filter((q) => q.k === "slab" && q.mat !== "road")) {
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => { const r = rotZ(p.yaw, (dx * p.len) / 2, (dy * p.wid) / 2); return [X(p.x + r[0]), Y(p.y + r[1])]; });
     ctx.beginPath(); c.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.closePath();
-    ctx.fillStyle = p.mat === "service" ? COL.service[0] : COL.track[0]; ctx.fill();
+    ctx.fillStyle = p.mat === "service" ? COL.service[0] : p.mat === "station" ? COL.station[0] : COL.track[0]; ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
+  }
+  const rectTop = (p, fill, stroke) => { ctx.fillStyle = fill; ctx.fillRect(X(p.x - p.len / 2), Y(p.y - p.wid / 2), (p.len / 100) * k, (p.wid / 100) * k); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.strokeRect(X(p.x - p.len / 2), Y(p.y - p.wid / 2), (p.len / 100) * k, (p.wid / 100) * k); } };
+  for (const p of lay.prims.filter((q) => q.k === "block" && q.look === "deck")) rectTop(p, COL.deck[0], "rgba(0,0,0,.4)");
+  for (const g of lay.prims.filter((q) => q.k === "guide")) {
+    ctx.beginPath(); g.pts.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))));
+    ctx.strokeStyle = COL.guide; ctx.lineWidth = Math.max(2, k * 1.2); ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
   }
   for (const t of lay.prims.filter((p) => p.k === "track")) {
     ctx.beginPath(); t.pts.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))));
     ctx.strokeStyle = COL.rail; ctx.lineWidth = Math.max(2, k * 1.6); ctx.stroke();
     ctx.strokeStyle = COL.sleeper; ctx.lineWidth = Math.max(1, k * 0.9); ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
   }
+  for (const p of lay.prims.filter((q) => q.k === "block" && q.look !== "deck" && q.look !== "roof")) rectTop(p, COL[p.look === "station" ? "building" : p.look][0], "rgba(0,0,0,.45)");
+  for (const p of lay.prims.filter((q) => q.k === "gantry")) {
+    ctx.strokeStyle = COL.beam; ctx.lineWidth = Math.max(1.5, k * 0.6);
+    for (const dx of [-p.len / 2, p.len / 2]) { ctx.beginPath(); ctx.moveTo(X(p.x + dx), Y(p.y + p.span[0])); ctx.lineTo(X(p.x + dx), Y(p.y + p.span[1])); ctx.stroke(); }
+  }
+  for (const p of lay.prims.filter((q) => q.k === "tank")) { ctx.fillStyle = COL.tank[0]; ctx.strokeStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), (p.r / 100) * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  for (const p of lay.prims.filter((q) => q.k === "belt" || q.k === "pipe")) {
+    ctx.beginPath(); ctx.moveTo(X(p.pts[0][0]), Y(p.pts[0][1])); ctx.lineTo(X(p.pts[1][0]), Y(p.pts[1][1]));
+    ctx.strokeStyle = p.k === "belt" ? COL.beltEdge : COL.pipe; ctx.lineWidth = Math.max(2, k * 0.9); ctx.stroke();
+  }
   for (const t of lay.prims.filter((p) => p.k === "tube")) {
     ctx.beginPath(); t.pts.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))));
     ctx.strokeStyle = "#7fd3ee"; ctx.lineWidth = Math.max(2, k * 2.2); ctx.lineCap = "round"; ctx.stroke();
+  }
+  for (const p of lay.prims.filter((q) => q.k === "label")) { ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.max(11, k * 5)}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.text, X(p.x), Y(p.y) + Math.max(4, k * 1.8)); ctx.textAlign = "left"; }
+  for (const p of lay.prims.filter((q) => q.k === "arrow")) {
+    const x = X(p.x), y = Y(p.y), a = Math.max(7, k * 3) * p.dir;
+    ctx.fillStyle = p.dir < 0 ? DIR.in : DIR.out; ctx.strokeStyle = "#111"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x + a, y); ctx.lineTo(x - a * 0.6, y - Math.abs(a) * 0.6); ctx.lineTo(x - a * 0.6, y + Math.abs(a) * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  for (const p of lay.prims.filter((q) => q.k === "signal")) {
+    const x = X(p.x), y = Y(p.y) + Math.max(6, k * 2.2), r = Math.max(4.5, k * 1.2);
+    ctx.fillStyle = p.t === "P" ? COL.sigP : COL.sigB; ctx.strokeStyle = "#2a1a00"; ctx.lineWidth = 1;
+    ctx.beginPath(); if (p.t === "P") ctx.arc(x, y, r, 0, Math.PI * 2); else ctx.rect(x - r, y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.t === "P" ? "#2a1a00" : "#fff"; ctx.font = `800 ${Math.max(7, r * 1.3)}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.t, x, y + r * 0.45); ctx.textAlign = "left";
   }
   for (const p of lay.prims) {
     if (p.k === "light") { ctx.fillStyle = COL.light; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), Math.max(3, k * 0.8), 0, Math.PI * 2); ctx.fill(); }
@@ -216,6 +313,7 @@ export function drawTop(canvas, lay, opts = {}) {
 /* ---------- cross-section ---------- */
 
 export function drawSection(canvas, lay, opts = {}) {
+  if (lay.station) return drawStationSection(canvas, lay, opts);
   const { ctx, W, H } = setup(canvas);
   ctx.fillStyle = opts.background || "#151b21";
   ctx.fillRect(0, 0, W, H);
@@ -277,4 +375,72 @@ export function drawSection(canvas, lay, opts = {}) {
   ctx.fillText("service lane", X(-11.5), Z(deck) + 14);
   ctx.fillText("track", X(-1.3), Z(deck) + 14);
   ctx.fillText("track", X(6.7), Z(deck) + 14);
+}
+
+/* ---------- cross-section of a station piece ---------- */
+
+function drawStationSection(canvas, lay, opts = {}) {
+  const { ctx, W, H } = setup(canvas);
+  ctx.fillStyle = opts.background || "#151b21";
+  ctx.fillRect(0, 0, W, H);
+  const street = lay.prims.some((p) => p.mat === "road");
+  const tube = lay.prims.some((p) => p.k === "tube");
+  const fluid = lay.def.fluid;
+  const deck = lay.top / 100;
+  const sy = lay.station.trackY / 100;            // station track, m from the inner main track
+  const y0 = -12, y1 = Math.max(...lay.prims.filter((p) => p.k === "slab").map((p) => (p.y + p.wid / 2) / 100));
+  const k = Math.min((W - 50) / (y1 - y0), (H - 50) / (deck + 22));
+  const X = (y) => 25 + (y - y0) * k;
+  const Z = (z) => H - 26 - z * k;
+  const rect = (a, b, z0, z1, fill) => { ctx.fillStyle = fill; ctx.fillRect(X(a), Z(z1), (b - a) * k, (z1 - z0) * k); ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.strokeRect(X(a), Z(z1), (b - a) * k, (z1 - z0) * k); };
+  const text = (t, x, z, align = "center") => { ctx.fillStyle = "#cfd6dc"; ctx.font = "600 11px Barlow, sans-serif"; ctx.textAlign = align; ctx.fillText(t, x, z); ctx.textAlign = "left"; };
+  const dim = (a, b, y, t) => { ctx.strokeStyle = "#9aa6b2"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(a), y); ctx.lineTo(X(b), y); ctx.moveTo(X(a), y - 4); ctx.lineTo(X(a), y + 4); ctx.moveTo(X(b), y - 4); ctx.lineTo(X(b), y + 4); ctx.stroke(); text(t, (X(a) + X(b)) / 2, y - 5); };
+  ctx.fillStyle = "#2a3138"; ctx.fillRect(0, Z(0), W, H - Z(0));
+  rect(-12, -4, 0, deck, COL.service[1]);
+  rect(-4, y1, 0, deck, COL.track[1]);
+  // the station: deck, track, building or platform module and crane
+  rect(sy - 17, sy + 17, deck, deck + 1, COL.deck[1]);
+  ctx.strokeStyle = COL.gantry; ctx.lineWidth = 2;
+  for (const g of [sy - 7.5, sy + 13.5]) { ctx.beginPath(); ctx.moveTo(X(g), Z(deck + 1)); ctx.lineTo(X(g), Z(deck + 16)); ctx.stroke(); }
+  ctx.strokeStyle = COL.beam; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X(sy - 7.5), Z(deck + 16)); ctx.lineTo(X(sy + 13.5), Z(deck + 16)); ctx.stroke();
+  rect(sy + 5.5, sy + 12.5, deck + 1, deck + 6, fluid ? COL.fluidmodule[0] : COL.module[0]);
+  // trains: the two main tracks and the station track
+  for (const c of [0, 8, sy]) {
+    const z = c === sy ? deck + 1 : deck;
+    ctx.fillStyle = c === sy ? "rgba(255,159,67,.9)" : "rgba(229,83,61,.85)";
+    ctx.fillRect(X(c - 1.9), Z(z + 5.2), 3.8 * k, 5 * k);
+    ctx.fillStyle = COL.rail; ctx.fillRect(X(c - 1), Z(z + 0.3), 2 * k, 0.3 * k);
+  }
+  // buffer behind the platform
+  const by = lay.prims.find((p) => p.k === "tank" || p.look === "container");
+  if (by) {
+    const c = by.y / 100;
+    if (by.k === "tank") rect(c - by.r / 100, c + by.r / 100, deck, deck + by.h / 100, COL.tank[0]);
+    else rect(c - by.wid / 200, c + by.wid / 200, deck, deck + by.h / 100, COL.container[0]);
+    ctx.strokeStyle = by.k === "tank" ? COL.pipe : COL.beltEdge; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(X(sy + 16), Z(deck + 1)); ctx.lineTo(X(c - 5), Z(deck + 1)); ctx.stroke();
+    text(by.k === "tank" ? "fluid buffer" : "container", X(c), Z(deck + by.h / 100) - 6);
+  }
+  // service lane: tube, light, pole; the link tube over the tracks
+  if (tube) {
+    ctx.beginPath(); ctx.arc(X(-10), Z(deck + 3), 1.3 * k, 0, Math.PI * 2); ctx.fillStyle = COL.tube; ctx.fill(); ctx.strokeStyle = COL.tubeEdge; ctx.lineWidth = 1.5; ctx.stroke();
+    const hz = street ? deck + 15 : deck + 11;
+    ctx.strokeStyle = COL.tube; ctx.lineWidth = 2.6 * k; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(X(-6.5), Z(street ? deck + 11 : deck + 1)); ctx.quadraticCurveTo(X(-3), Z(hz), X(2), Z(hz)); ctx.lineTo(X(sy + 18), Z(hz)); ctx.quadraticCurveTo(X(sy + 26), Z(hz), X(sy + 26), Z(deck + 1)); ctx.stroke();
+    ctx.lineCap = "butt";
+    text("hypertube to the platform (crosses at the station's end)", X((sy + 8) / 2), Z(hz) - 1.6 * k - 4);
+    ctx.fillStyle = COL.entrance;
+    ctx.fillRect(X(sy + 24.4), Z(deck + 3), 3.2 * k, 3 * k);
+    ctx.fillRect(X(-8.1), Z((street ? deck + 10 : deck) + 3), 3.2 * k, 3 * k);
+  }
+  if (street) {
+    const z0 = deck + 9;
+    rect(-12, 12, z0, z0 + 1, COL.road[0]);
+    text("street", X(0), Z(z0 + 1) - 6);
+  }
+  dim(-12, 12, Z(0) + 16, "corridor 24 m");
+  dim(12, sy - 17, Z(0) + 16, `${sy - 17 - 12} m`);
+  dim(sy - 17, sy + 17, Z(0) + 16, "station 34 m");
+  text("bypass", X(4), Z(deck) + 14);
+  text("station track", X(sy), Z(deck + 1) + 14);
 }

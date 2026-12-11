@@ -343,14 +343,27 @@ export function buildModule(data, T, recipeId, machines, opts = {}) {
  * storage container belted to its lower port.
  * @param platforms [{ fluid: bool, load: bool, rate: per minute, item }]
  */
-export function buildStation(T, platforms, opts = {}) {
-  const B = new Builder(T, opts.startId ?? 2147300000);
+/**
+ * Place a train station with its platforms into a builder.
+ * opts.origin: where the station unit stands (cm); units follow along +X.
+ * opts.flip: turn the whole station round, so the platforms lie on the -Y side of the track.
+ * opts.containers: an Industrial Storage Container belted to each freight platform.
+ * Returns notes for the player.
+ */
+export function placeStation(B, T, platforms, opts = {}) {
   const G = T.stationGeometry;
+  const origin = opts.origin || [0, 0, 0];
+  const flip = !!opts.flip;
+  const rot = flip ? YAW180 : IDENT;
+  const n = platforms.length + 1;
+  // flipped units face -X, so their "next" unit lies at -X: place them from the far end back
+  const unitX = (i) => origin[0] + (flip ? (n - 1 - i) : i) * G.unitLength;
+  const off = (v) => (flip ? [-v[0], -v[1], v[2]] : v);
   const R = T.railTemplates;
   const units = [];
   const unitCls = ["Build_TrainStation_C", ...platforms.map((p) => (p.fluid ? "Build_TrainDockingStationLiquid_C" : "Build_TrainDockingStation_C"))];
   unitCls.forEach((cls, i) => {
-    const x = i * G.unitLength;
+    const x = unitX(i);
     // the unit's own 16 m track piece
     const tcls = "Build_RailroadTrackIntegrated_C";
     const tt = T.classes[tcls];
@@ -358,12 +371,13 @@ export function buildStation(T, platforms, opts = {}) {
     const pt = (loc, tan) => { const p = clone(tt.splineTemplate); p.properties.Location.value = vec(loc); p.properties.ArriveTangent.value = vec(tan); p.properties.LeaveTangent.value = vec(tan); return p; };
     const tan = [-G.unitLength * 0.75, 0, 0];
     spline.values = [pt([0, 0, 0], tan), pt([-G.unitLength, 0, 0], tan)];
-    const track = B.entity(tcls, [x + G.trackOffset[0], G.trackOffset[1], G.trackOffset[2]], { mSplineData: spline });
-    B.grow([x - G.unitLength / 2, -500, 0]);
+    const to = off(G.trackOffset);
+    const track = B.entity(tcls, [x + to[0], origin[1] + to[1], origin[2] + to[2]], { mSplineData: spline }, null, rot);
+    B.grow([x - G.unitLength / 2, origin[1] + (flip ? 500 : -500), origin[2]]);
     const props = { mRailroadTrack: { ...clone(R.railroadTrack), value: { levelName: LEVEL, pathName: track.inst } } };
     const p = platforms[i - 1];
     if (p && p.load && R.loadMode) props.mIsInLoadMode = { ...clone(R.loadMode), value: true };
-    const unit = B.entity(cls, [x, 0, 0], props);
+    const unit = B.entity(cls, [x, origin[1], origin[2]], props, null, rot);
     B.cost(cls);
     units.push({ unit, track, platform: p });
   });
@@ -386,23 +400,37 @@ export function buildStation(T, platforms, opts = {}) {
   });
   // Buffers: an Industrial Storage Container per freight platform.
   const notes = [];
+  if (opts.containers === false) {
+    if (platforms.length) notes.push("Belt your items into the platforms' ports on the outer side (or put an Industrial Storage Container there).");
+    return notes;
+  }
   units.forEach(({ unit, platform }, i) => {
     if (!platform) return;
     if (platform.fluid) { notes.push(`Platform ${i} carries fluid: pipe it to your fluid buffer by hand.`); return; }
     const mk = beltMark(Math.min(platform.rate || 1200, 1200));
     const x = unit.pos[0];
+    const at = (dx, dy, dz) => { const v = off([dx, dy, dz]); return [x + v[0], origin[1] + v[1], origin[2] + v[2]]; };
+    const yaw = (q) => (flip ? (q === YAW180 ? IDENT : YAW180) : q);
+    const dirY = (d) => [0, flip ? -d : d, 0];
     if (platform.load) {
-      const c = B.entity("Build_StorageContainerMk2_C", [x - 300, 2200, 0], {}, null, YAW180);
+      const c = B.entity("Build_StorageContainerMk2_C", at(-300, 2200, 0), {}, null, yaw(YAW180));
       B.cost("Build_StorageContainerMk2_C");
       B.belt(mk, B.port(c, "Output1"), B.port(unit, "Input0"));
-      B.belt(mk, { world: [x - 300, 3000, 100], dir: [0, -1, 0] }, B.port(c, "Input0"));
+      B.belt(mk, { world: at(-300, 3000, 100), dir: dirY(-1) }, B.port(c, "Input0"));
     } else {
-      const c = B.entity("Build_StorageContainerMk2_C", [x + 300, 2200, 0]);
+      const c = B.entity("Build_StorageContainerMk2_C", at(300, 2200, 0), {}, null, yaw(IDENT));
       B.cost("Build_StorageContainerMk2_C");
       B.belt(mk, B.port(unit, "Output0"), B.port(c, "Input0"));
-      B.belt(mk, B.port(c, "Output1"), { world: [x + 300, 3000, 100], dir: [0, 1, 0] });
+      B.belt(mk, B.port(c, "Output1"), { world: at(300, 3000, 100), dir: dirY(1) });
     }
   });
+  return notes;
+}
+
+
+export function buildStation(T, platforms, opts = {}) {
+  const B = new Builder(T, opts.startId ?? 2147300000);
+  const notes = placeStation(B, T, platforms, { containers: true });
   B.cost("Build_RailroadTrackIntegrated_C", 0);
   const { size } = B.centre();
   const dims = { x: Math.max(1, Math.ceil(size.x / 800)), y: Math.max(1, Math.ceil(size.y / 800)), z: Math.max(1, Math.ceil(Math.max(size.z, 800) / 800)) };
