@@ -124,6 +124,18 @@
           </details>
           </div>
 
+          <details class="group savegroup" open>
+            <summary>Your save</summary>
+            <div id="save-info">
+              <p class="hint-text" style="margin-top:0">Load your save and the planner skips the nodes you already mine, sets your unlocks, and shows your factories, railways and stations on the map. The file is read in your browser; nothing is uploaded.</p>
+            </div>
+            <label class="btn filebtn">Load my save (.sav)<input type="file" id="save-file" accept=".sav" hidden></label>
+            <p class="save-progress" id="save-progress" role="status"></p>
+            <details class="savehelp"><summary>Where are my saves?</summary>
+              <p>On Windows: press <b>Win+R</b>, paste <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames</code> and open the folder with the long number. Each <code>.sav</code> file is one save; the newest is usually your autosave. On Steam Deck or Linux: <code>~/.local/share/Steam/steamapps/compatdata/526870/pfx/drive_c/users/steamuser/AppData/Local/FactoryGame/Saved/SaveGames</code>.</p>
+            </details>
+          </details>
+
           <details class="group" open>
             <summary>What you have unlocked</summary>
             <div class="grid2">
@@ -232,6 +244,11 @@
         <div class="sub" id="sub-world" hidden></div>
         <div class="sub" id="sub-nodes" hidden></div>
       </aside>
+      <nav class="phonenav" aria-label="Screens">
+        <button type="button" data-pane="plan" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" /></svg><span>Plan</span></button>
+        <button type="button" data-pane="map" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" /></svg><span>Map</span></button>
+        <button type="button" data-pane="details" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5" /></svg><span>Details</span></button>
+      </nav>
     </section>
 
     <!-- ITEMS -->

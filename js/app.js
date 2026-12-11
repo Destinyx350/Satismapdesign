@@ -10,6 +10,7 @@ import { buildContext, askClaude, AI_MODEL } from "./ai.js";
 import { setImages, icon, installFallback, mapImage, buildingId, galleryHtml } from "./icons.js";
 import { buildGuide, guideText, billCost, LOGI } from "./buildplan.js";
 import { renderFlow } from "./flow.js";
+import { unlocksFromSchematics } from "./savefile.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL } from "./rail.js";
 
@@ -55,7 +56,11 @@ const state = {
   planMode: "factory",
   world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null, sel: { mode: "filter", resources: null, purities: null, off: [], on: [] } },
   mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true },
+  saveOpts: { avoidUsed: true, show: true },
 };
+const SAVE_STORE = "satismapdesign-save-v1";
+let saveSummary = null; // summary of the player's own save, see js/savefile.js
+let schematicTable = null;
 const WORLD_DEFAULT = JSON.parse(JSON.stringify(state.world));
 let worldPlan = null;
 
@@ -116,6 +121,7 @@ function fixWorldState() {
   state.world = { ...JSON.parse(JSON.stringify(WORLD_DEFAULT)), ...(state.world || {}) };
   state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
   state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, ...(state.mapOpts || {}) };
+  state.saveOpts = { avoidUsed: true, show: true, ...(state.saveOpts || {}) };
 }
 
 function shareLink() {
@@ -126,8 +132,11 @@ function shareLink() {
 function allNodes() {
   return [...worldNodes, ...state.customNodes];
 }
+function saveUsedIds() {
+  return saveSummary && state.saveOpts.avoidUsed ? saveSummary.used.map((u) => u.id) : [];
+}
 function plannableNodes() {
-  const ex = new Set(state.excluded);
+  const ex = new Set([...state.excluded, ...saveUsedIds()]);
   return allNodes().filter((n) => !ex.has(n.id));
 }
 
@@ -160,6 +169,7 @@ async function boot() {
   map.setMapImage(mapImage());
   bindMapStyle();
   bindSearch();
+  bindSave();
   if (new URLSearchParams(location.search).has("debug")) window.smd = { map, state, get lg() { return lg; }, get worldPlan() { return worldPlan; } };
 
   bindInputs();
@@ -188,6 +198,8 @@ function bindInputs() {
   $$(".subtabs button").forEach((b) => b.addEventListener("click", () => showSub(b.dataset.sub)));
 
   bindPicker();
+  setPane("plan");
+  $$(".phonenav [data-pane]").forEach((b) => b.addEventListener("click", () => setPane(b.dataset.pane)));
   $("#add-target").addEventListener("submit", (e) => {
     e.preventDefault();
     const sel = $("#picker-list li[aria-selected='true']");
@@ -385,7 +397,8 @@ function planWorld(quiet = false) {
   showSub("world");
   updateMap();
   if (quiet) return;
-  map.frame([worldPlan.hub, ...worldPlan.outposts], 40);
+  if (isPhone()) { setPane("map"); map.resize(); }
+  map.frame([worldPlan.hub, ...worldPlan.outposts], isPhone() ? 20 : 40);
   map.onReveal = null;
   map.playReveal(3200);
 }
@@ -649,6 +662,20 @@ function showView(v) {
   $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
   if (v === "planner") map.resize();
 }
+/* ---------- phone layout: one screen at a time ---------- */
+const phoneQuery = window.matchMedia("(max-width: 760px)");
+function isPhone() { return phoneQuery.matches; }
+function setPane(p) {
+  document.body.dataset.pane = p;
+  $$(".phonenav [data-pane]").forEach((b) => b.setAttribute("aria-current", b.dataset.pane === p));
+  if (p === "map") requestAnimationFrame(() => map.resize());
+}
+/** Open a details tab; on a phone, also switch to the Details screen. */
+function goSub(s) {
+  showSub(s);
+  if (isPhone()) { setPane("details"); closePopup(); }
+}
+
 function showSub(s) {
   $$(".subtabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.sub === s));
   $$(".sub").forEach((d) => { d.hidden = d.id !== `sub-${s}`; });
@@ -773,7 +800,8 @@ function design({ frame = false } = {}) {
   renderAi();
   renderNodesTab();
   updateMap();
-  if (frame) map.frame([lg.site, ...lg.extraction.map((e) => e.node)], 70);
+  if (frame && isPhone()) { setPane("map"); map.resize(); }
+  if (frame) map.frame([lg.site, ...lg.extraction.map((e) => e.node)], isPhone() ? 30 : 70);
   showDesignCard();
   map.playReveal();
 }
@@ -800,7 +828,7 @@ function showDesignCard(instant = false) {
     <div class="row"><button class="btn small" data-goto="platform">Blueprints</button><button class="btn small" data-goto="transport">Logistics</button></div>`;
   card.hidden = false;
   $("#design-card-close").addEventListener("click", () => { card.hidden = true; });
-  card.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => showSub(b.dataset.goto)));
+  card.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => goSub(b.dataset.goto)));
   map.onReveal = (p) => card.querySelectorAll("li").forEach((li) => li.classList.toggle("done", p >= +li.dataset.at));
   if (instant) map.onReveal(1);
 }
@@ -1429,6 +1457,7 @@ function fillTip(tip, hit) {
       `${nodeKind(node)}${node.z !== undefined ? `, height ${node.z} m` : ""}`,
       used ? `Used: ${esc(data.extractors[used.extractor].name)} at ${Math.round(used.clock * 100)}%, ${fmt(used.rate)}/min` : `Up to ${fmt(nodeOutput(node).cap)}/min with your miners`,
       state.excluded.includes(node.id) ? "Excluded from plans" : "",
+      saveSummary?.used.some((u) => u.id === node.id) ? `Already mined in your save (${esc(itemName(data, saveSummary.used.find((u) => u.id === node.id).by))})` : "",
       world ? (picked ? "Mined" : "Skipped") + (state.world.sel.mode === "pick" ? ": click to change" : ": Shift-click to change, click for details") : "Click for details");
   } else if (hit.type === "route") {
     const r = lg.routes.find((x) => x.from === hit.key);
@@ -1452,6 +1481,11 @@ function fillTip(tip, hit) {
   } else if (hit.type === "junction") {
     const j = hit.data;
     t(icon("bld:Path Signal", 30), `${junctionName(j)}${j.id === "hub" ? ` at ${esc(worldPlan.hubName)}` : ` at outpost ${esc(j.id)}`}`, `${j.legs} ways, ${j.pathSignals} path and ${j.blockSignals} block signals`, "Click for the layout");
+  } else if (hit.type === "savefactory") {
+    const f = hit.data;
+    t(icon(topMachine(f), 30), `Your factory ${f.id}`, `${f.size} buildings: ${Object.entries(f.counts).sort(([, a], [, b]) => b - a).slice(0, 3).map(([k, v]) => `${v}× ${esc(itemName(data, k))}`).join(", ")}`, "Click for details");
+  } else if (hit.type === "savestation") {
+    t(icon("bld:Train Station", 30), esc(hit.data.name), "Train station in your save", `x ${hit.data.x}, y ${hit.data.y} m`);
   } else if (hit.type === "hub") {
     t(icon("bld:Train Station", 30), esc(worldPlan.hubName), `${worldPlan.counts.hubStations} train stations, ${worldPlan.counts.dronePorts / 2} drone ports`, "Click for the hub");
   }
@@ -1518,6 +1552,11 @@ function drawJunctionDiagram(canvas, j) {
   if (j.kind !== "yard") ctx.fillText("station", C.x + legs[legs.length - 1].u.x * (R + 70) - 16, C.y + legs[legs.length - 1].u.y * (R + 70) + 18);
 }
 
+/** The machine a factory from the save has most of. */
+function topMachine(f) {
+  return Object.entries(f.counts).sort(([, a], [, b]) => b - a)[0]?.[0] || "Desc_ConstructorMk1_C";
+}
+
 function stationBuilding(mode) {
   return { train: "Train Station", truck: "Truck Station", drone: "Drone Port" }[mode] || "Train Station";
 }
@@ -1557,6 +1596,7 @@ function popupAnchor(hit, w) {
   if (hit.type === "factory") return state.site;
   if (hit.type === "hub") return worldPlan.hub;
   if (hit.type === "junction") return hit.data.at;
+  if (hit.type === "savefactory" || hit.type === "savestation") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "woutpost") return { x: hit.data.x, y: hit.data.y };
   if (hit.type === "route") { const r = lg.routes.find((x) => x.from === hit.key); return r ? r.fromXY : w; }
   return { x: w.x, y: w.y };
@@ -1687,6 +1727,20 @@ function renderPopup() {
       ].filter(Boolean))}
       <ol class="build-steps small">${junctionSteps(j).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
     act("zoom-here", "Zoom in", "ghost");
+  } else if (h.type === "savefactory") {
+    const f = h.data;
+    const recs = Object.entries(f.recipes).sort(([, a], [, b]) => b - a).slice(0, 8);
+    html = `<header class="phead">${icon(topMachine(f), 44, { eager: true })}<div><h4>Your factory ${f.id}</h4><p>From your save, ${f.size} buildings</p></div></header>
+      <div class="pitems">${Object.entries(f.counts).sort(([, a], [, b]) => b - a).map(([k, v]) => `<span class="ioi">${icon(k, 24)} <b>${v}×</b> ${esc(itemName(data, k))}</span>`).join("")}</div>
+      ${recs.length ? `<p class="plabel">Making</p><div class="pitems">${recs.map(([r, v]) => { const rec = data.recipes[r]; return rec ? `<span class="ioi">${icon(rec.out[0][0], 22)} ${esc(rec.name)} <small>(${v} machine${v > 1 ? "s" : ""})</small></span>` : ""; }).join("")}</div>` : ""}
+      ${statRow([["Area", `${fmt(f.maxX - f.minX)} × ${fmt(f.maxY - f.minY)} m`], ["Centre", `x ${f.x}, y ${f.y} m`]])}`;
+    if (state.planMode === "factory") act("site-next", "Build my next factory beside it", "accent");
+    act("zoom-save", "Zoom in", "ghost");
+  } else if (h.type === "savestation") {
+    const st = h.data;
+    html = `<header class="phead">${icon("bld:Train Station", 44, { eager: true })}<div><h4>${esc(st.name)}</h4><p>Train station in your save</p></div></header>
+      ${statRow([["Position", `x ${st.x}, y ${st.y}, z ${st.z} m`]])}`;
+    act("copy-name-save", "Copy name", "ghost");
   } else if (h.type === "hub") {
     const w = worldPlan;
     const res = Object.entries(w.resources).sort(([, a], [, b]) => b - a);
@@ -1745,13 +1799,13 @@ function popupAction(a, btn) {
     }
     case "open-route": {
       const id = h.type === "station" ? h.data.route.id : h.key;
-      logiView = "routes"; openRoute = id; showSub("transport"); renderTransport();
+      logiView = "routes"; openRoute = id; goSub("transport"); renderTransport();
       break;
     }
     case "zoom-route": { const r = lg.routes.find((x) => x.from === h.key); map.frame([r.fromXY, r.toXY], 90); break; }
     case "copy-name": popCopy(h.data.name || ""); break;
-    case "blueprints": showSub("platform"); break;
-    case "machines": showSub("steps"); break;
+    case "blueprints": goSub("platform"); break;
+    case "machines": goSub("steps"); break;
     case "move-site": closePopup(); setTool("site"); break;
     case "move-hub": closePopup(); setTool("site"); break;
     case "zoom-here": map.flyTo(h.anchor, Math.max(map.view.scale * 2.5, 1.5)); break;
@@ -1773,13 +1827,101 @@ function popupAction(a, btn) {
     }
     case "all-bp": downloadStations(btn); break;
     case "outpost-list": {
-      showSub("world");
+      goSub("world");
       const d = $(`#wo-${h.key}`);
       if (d) { d.open = true; d.scrollIntoView({ block: "center", behavior: "smooth" }); d.classList.add("pulse"); setTimeout(() => d.classList.remove("pulse"), 1600); }
       break;
     }
-    case "world-tab": showSub("world"); break;
+    case "world-tab": goSub("world"); break;
+    case "site-next": {
+      // just outside the existing factory, on the side facing the map centre
+      const f = h.data;
+      const half = Math.max(f.maxX - f.minX, f.maxY - f.minY) / 2 + 150;
+      const dx = WORLD_CENTRE.x - f.x, dy = WORLD_CENTRE.y - f.y, d = Math.hypot(dx, dy) || 1;
+      state.site = { x: Math.round(f.x + (dx / d) * half), y: Math.round(f.y + (dy / d) * half) };
+      state.autoSite = false; save(); closePopup();
+      if (state.targets.length) design({ frame: true }); else { updateMap(); flash("Factory site set beside your factory. Add what to make and press Design."); }
+      break;
+    }
+    case "zoom-save": map.frame([{ x: h.data.minX, y: h.data.minY }, { x: h.data.maxX, y: h.data.maxY }], 60); break;
+    case "copy-name-save": popCopy(h.data.name); break;
   }
+}
+
+/* ---------- the player's save ---------- */
+function bindSave() {
+  try { const raw = localStorage.getItem(SAVE_STORE); if (raw) saveSummary = JSON.parse(raw); } catch { /* storage blocked */ }
+  fetch("data/schematics.json").then((r) => r.json()).then((t) => { schematicTable = t; renderSaveInfo(); }).catch(() => {});
+  $("#save-file").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) loadSave(f); e.target.value = ""; });
+  renderSaveInfo();
+}
+
+function loadSave(file) {
+  const msg = $("#save-progress");
+  if (!/\.sav$/i.test(file.name)) { msg.textContent = "That isn't a .sav file."; return; }
+  msg.textContent = `Reading ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`;
+  const worker = new Worker(new URL("./saveworker.js", import.meta.url), { type: "module" });
+  file.arrayBuffer().then((buffer) => {
+    worker.postMessage({ buffer, name: file.name, nodes: worldNodes.map(({ id, x, y, resource, kind }) => ({ id, x, y, resource, kind })) }, [buffer]);
+  });
+  worker.onmessage = (e) => {
+    const d = e.data;
+    if (d.type === "progress") { msg.textContent = d.text; return; }
+    worker.terminate();
+    if (d.type === "error") { msg.textContent = `Could not read this save: ${d.message}. Saves from game 1.0 and later work; modded saves may not.`; return; }
+    saveSummary = { ...d.summary, file: file.name, loadedAt: new Date().toISOString() };
+    try { localStorage.setItem(SAVE_STORE, JSON.stringify(saveSummary)); } catch { /* too big or blocked: keep it for this visit */ }
+    msg.textContent = "";
+    state.hintSeen = true; $("#first-hint").hidden = true; save();
+    renderSaveInfo();
+    renderNodesTab();
+    updateMap();
+    if (saveSummary.factories.length) map.frame(saveSummary.factories.map((f) => ({ x: f.x, y: f.y })), 60);
+    flash(`${saveSummary.name}: ${saveSummary.used.length} mined nodes, ${saveSummary.factories.length} factories found.`);
+  };
+  worker.onerror = (e) => { msg.textContent = `Could not read this save: ${e.message || "the reader stopped"}.`; worker.terminate(); };
+}
+
+function saveUnlocks() {
+  return saveSummary && schematicTable ? unlocksFromSchematics(saveSummary.schematics, schematicTable, data) : null;
+}
+
+function renderSaveInfo() {
+  const el = $("#save-info");
+  if (!saveSummary) return;
+  const s = saveSummary;
+  const u = saveUnlocks();
+  const yes = (b, t) => `<span class="unl ${b ? "on" : "off"}">${t}</span>`;
+  el.innerHTML = `<div class="savecard">
+      <b>${esc(s.name)}</b><small>${s.playHours} h played · ${esc(s.file || "")}</small>
+      <div class="savestats">
+        <span><b>${s.used.length}</b> nodes mined</span>
+        <span><b>${s.factories.length}</b> factories</span>
+        <span><b>${s.stations.length}</b> train stations</span>
+        <span><b>${(s.vehicles.locomotives || 0) + (s.vehicles.trucks || 0) + (s.vehicles.drones || 0)}</b> vehicles</span>
+      </div>
+      ${u ? `<p class="unls">${yes(true, `Miner Mk.${u.minerTier}`)} ${yes(u.train, "Trains")} ${yes(u.truck, "Trucks")} ${yes(u.drone, "Drones")} ${yes(u.alts.length, `${u.alts.length} alternate recipes`)}</p>
+      <button class="btn small accent" id="save-apply">Use my unlocks</button>` : ""}
+      <label class="check"><input type="checkbox" id="save-avoid" ${state.saveOpts.avoidUsed ? "checked" : ""}> Skip the ${s.used.length} nodes I already mine</label>
+      <label class="check"><input type="checkbox" id="save-show" ${state.saveOpts.show ? "checked" : ""}> Show my factories, railways and stations on the map</label>
+      <button class="btn small ghost" id="save-forget">Forget this save</button>
+    </div>`;
+  $("#save-apply")?.addEventListener("click", () => {
+    state.minerTier = u.minerTier;
+    state.tech = { ...state.tech, train: u.train, truck: u.truck, drone: u.drone };
+    if (u.alts.length) { state.recipeMode = "custom"; state.alts = [...new Set([...u.alts])]; }
+    state.world.train = u.train || !u.drone; state.world.drone = u.drone;
+    save(); syncInputs(); renderAltList();
+    flash(`Set: Miner Mk.${u.minerTier}, ${["train", "truck", "drone"].filter((k) => u[k]).join(", ") || "no vehicles"}${u.alts.length ? `, ${u.alts.length} alternate recipes` : ""}.`);
+  });
+  $("#save-avoid").addEventListener("change", (e) => { state.saveOpts.avoidUsed = e.target.checked; save(); renderNodesTab(); if (plan) design(); else updateMap(); });
+  $("#save-show").addEventListener("change", (e) => { state.saveOpts.show = e.target.checked; save(); updateMap(); });
+  $("#save-forget").addEventListener("click", () => {
+    saveSummary = null;
+    try { localStorage.removeItem(SAVE_STORE); } catch { /* ignore */ }
+    el.innerHTML = '<p class="hint-text" style="margin-top:0">Save forgotten. Load another one any time.</p>';
+    renderNodesTab(); updateMap();
+  });
 }
 
 /* ---------- map search ---------- */
@@ -1791,6 +1933,10 @@ function searchIndex() {
     map.frame(ns, 60);
     flash(`${ns.length} ${itemName(data, r)} nodes.`);
   } });
+  if (saveSummary && state.saveOpts.show) {
+    for (const f of saveSummary.factories) out.push({ kind: "Your factory", label: `Your factory ${f.id} (${f.size} buildings)`, icon: topMachine(f), go: () => { map.frame([{ x: f.minX, y: f.minY }, { x: f.maxX, y: f.maxY }], 60); openPopup({ type: "savefactory", key: f.id, data: f }, f); } });
+    saveSummary.stations.forEach((st, i) => out.push({ kind: "Your station", label: st.name, icon: "bld:Train Station", go: () => { map.flyTo(st, Math.max(map.view.scale, 1)); openPopup({ type: "savestation", key: i, data: st }, st); } }));
+  }
   if (state.planMode === "world" && worldPlan) {
     out.push({ kind: "Hub", label: worldPlan.hubName, icon: "bld:Train Station", go: () => { map.flyTo(worldPlan.hub, 1); openPopup({ type: "hub", key: "hub", data: worldPlan }, worldPlan.hub); } });
     for (const o of worldPlan.outposts) {
@@ -1878,6 +2024,8 @@ function updateMap() {
   map.pickSet = world ? worldPickedSet() : null;
   map.used = new Map(((worldOn ? worldPlan.extraction : !world ? lg?.extraction : null) || []).map((e) => [e.node.id, e]));
   map.excluded = new Set(state.excluded);
+  map.saveLayer = saveSummary && state.saveOpts.show ? saveSummary : null;
+  map.saveUsed = new Set(saveSummary ? saveSummary.used.map((u) => u.id) : []);
   map.hidden = new Set(state.hidden);
   map.onlyUsed = state.onlyUsed;
   map.logistics = world ? null : lg;
@@ -1890,7 +2038,8 @@ function updateMap() {
       || (["woutpost", "rail", "hub"].includes(popHit.type) && !worldOn)
       || (popHit.type === "woutpost" && worldOn && !worldPlan.outposts.some((o) => o.id === popHit.key))
       || (popHit.type === "factory" && world)
-      || (popHit.type === "station" && (world || !lg));
+      || (popHit.type === "station" && (world || !lg))
+      || ((popHit.type === "savefactory" || popHit.type === "savestation") && !map.saveLayer);
     if (gone) closePopup(); else renderPopup();
   }
   map.draw();

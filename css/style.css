@@ -147,7 +147,9 @@ details.group[open] > summary::after { content: "−"; }
 .custom-recipes { margin-top: 8px; }
 .custom-recipes input { width: 100%; }
 .alt-list { max-height: 260px; overflow: auto; border: 1px solid var(--line); background: #11151a; padding: 4px 8px; margin-top: 6px; border-radius: var(--r-s); }
-.alt-list label { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; }
+.alt-list label { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; text-align: left; }
+.alt-list label input { width: 16px; height: 16px; margin: 0; }
+.alt-list label span { display: block; text-align: left; }
 .alt-list small { color: var(--faint); }
 
 /* Map */
@@ -550,3 +552,83 @@ body.world .factory-only { display: none !important; }
 .toplink:hover, .toplink:focus-visible { border-color: var(--accent); color: var(--accent); }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 700px) { .toplink { margin-left: auto; } }
+
+/* ---------- the player's save ---------- */
+.filebtn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 6px; }
+.save-progress { font-size: 13px; color: var(--accent); margin: 6px 0 0; min-height: 0; }
+.save-progress:empty { display: none; }
+.savehelp { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.savehelp summary { cursor: pointer; color: var(--accent); }
+.savehelp code { font-size: 11.5px; word-break: break-all; }
+.savecard { display: grid; gap: 6px; padding: 10px; border: 1px solid #5b3fb0; border-left: 4px solid #9b6dff; border-radius: var(--r-m); background: color-mix(in srgb, #9b6dff 10%, var(--raise)); margin-bottom: 6px; }
+.savecard > b { font-family: var(--cond); font-size: 17px; }
+.savecard > small { color: var(--muted); margin-top: -4px; }
+.savestats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 13px; color: var(--muted); }
+.savestats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.unls { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.unl { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.unl.on { background: color-mix(in srgb, var(--ok) 20%, transparent); border-color: var(--ok); color: var(--ink); }
+.unl.off { color: var(--faint); text-decoration: line-through; }
+.savecard .check { margin: 2px 0; font-size: 13.5px; }
+
+/* ---------- phones: one screen at a time, switched by a bottom bar ---------- */
+.phonenav { display: none; }
+@media (max-width: 760px) {
+  html, body { height: 100%; }
+  body { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+  main { flex: 1; min-height: 0; display: flex; }
+  .view { flex: 1; min-height: 0; }
+  .topbar { flex-wrap: nowrap; height: 50px; padding: 0 8px; gap: 6px; }
+  .brand span { display: none; }
+  .tabs { overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .tabs button { padding: 0 9px; font-size: 15px; }
+  .toplink { margin-left: 0; padding: 5px 10px; font-size: 13px; }
+  .dataver { display: none; }
+
+  #view-planner { flex-direction: column; position: relative; }
+  #view-planner > .inputs, #view-planner > .mapwrap, #view-planner > .details { display: none; flex: 1; min-height: 0; width: auto; height: auto; border: 0; }
+  body[data-pane="plan"] #view-planner > .inputs { display: flex; }
+  body[data-pane="map"] #view-planner > .mapwrap { display: flex; }
+  body[data-pane="details"] #view-planner > .details { display: flex; }
+  #view-planner > .inputs { overflow: hidden; }
+  .inputs-scroll { padding: 14px 14px 8px; }
+  .details .sub, .details > div { overflow: auto; }
+  .phonenav { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; background: #101317; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .phonenav button { min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none; border: 0; color: var(--muted); font: 600 12.5px var(--cond); cursor: pointer; }
+  .phonenav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .phonenav button[aria-current="true"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+
+  /* map: tools in one scrolling row, search below */
+  .maptools { top: 6px; left: 6px; right: 6px; gap: 6px; }
+  .maptools .toolgroup:first-child { overflow-x: auto; max-width: 100%; scrollbar-width: none; flex-wrap: nowrap; }
+  .tool { white-space: nowrap; min-height: 40px; padding: 6px 10px; }
+  .tool.icon { width: 40px; }
+  .mapsearch { order: 5; flex-basis: 100%; max-width: none; }
+  .mapsearch input { min-height: 38px; font-size: 16px; }
+  .toolgroup.right { margin-left: auto; }
+  .legend, .coords { display: none; }
+  .tool-hint { top: auto; bottom: 10px; white-space: normal; text-align: center; border-radius: 12px; }
+  .map-flash { top: auto; bottom: 64px; max-width: calc(100% - 24px); text-align: center; }
+  .hint { top: auto; bottom: 10px; width: calc(100% - 20px); font-size: 13px; }
+  .layers { left: 6px; right: 6px; width: auto; max-height: calc(100% - 70px); overflow: auto; top: 104px; }
+  .design-card { left: 6px; right: 6px; top: auto; bottom: 6px; width: auto; max-height: 45%; overflow: auto; }
+
+  /* popups become bottom sheets */
+  .popup { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; transform: none !important; max-height: 62%; border-radius: 16px 16px 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 30px rgba(0,0,0,.5); }
+  .popup::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: -4px auto 8px; }
+  .popup.offscreen { opacity: 1; }
+  .tooltip { display: none; }
+
+  /* bigger touch targets */
+  .btn { min-height: 40px; }
+  .btn.small { min-height: 34px; }
+  .check { min-height: 32px; }
+  .seg label span { min-height: 38px; display: flex; align-items: center; justify-content: center; }
+  .wr { min-height: 44px; }
+  .subtabs button { padding: 12px 12px; }
+  .design-bar { padding: 10px 14px; }
+
+  /* item and machine pages: list on top, detail below */
+  .db { flex-direction: column; overflow: auto; }
+  .db .list { max-height: 34vh; }
+}

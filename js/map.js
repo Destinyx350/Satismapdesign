@@ -375,6 +375,7 @@ export class MapView {
     this._labels = [];
     this.ctx.clearRect(0, 0, this.w, this.h);
     this.drawGround();
+    if (this.saveLayer) this.drawSaveLayer();
     if (this.world) {
       this.drawWorldNetwork();
       this.drawNodes();
@@ -463,6 +464,63 @@ export class MapView {
     return c;
   }
 
+  /* ---------- the player's own save ---------- */
+
+  /** Existing railways, factories, buildings and named stations from the player's save. */
+  drawSaveLayer() {
+    const { ctx } = this;
+    const sv = this.saveLayer;
+    const z = this.view.scale;
+    // railways: dark track with a light centre line
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const railPath = () => {
+      ctx.beginPath();
+      for (const line of sv.rails) {
+        for (let i = 0; i < line.length; i += 2) {
+          const p = this.toScreen({ x: line[i], y: line[i + 1] });
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+      }
+    };
+    railPath(); ctx.strokeStyle = "rgba(15,20,24,.75)"; ctx.lineWidth = Math.max(2.5, 6 * z); ctx.stroke();
+    railPath(); ctx.strokeStyle = "rgba(220,226,232,.85)"; ctx.lineWidth = Math.max(1, 2 * z); ctx.stroke();
+    // factories: outlined areas
+    for (const f of sv.factories) {
+      const a = this.toScreen({ x: f.minX - 20, y: f.minY - 20 }), b = this.toScreen({ x: f.maxX + 20, y: f.maxY + 20 });
+      if (b.x < -20 || b.y < -20 || a.x > this.w + 20 || a.y > this.h + 20) continue;
+      const hot = this.isHot("savefactory", f.id);
+      const w = Math.max(10, b.x - a.x), h = Math.max(10, b.y - a.y);
+      ctx.fillStyle = hot ? "rgba(155,109,255,.32)" : "rgba(155,109,255,.18)";
+      roundRect(ctx, a.x, a.y, w, h, 6); ctx.fill();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = hot ? "#fff" : "#b89bff"; ctx.lineWidth = hot ? 2.5 : 1.6; ctx.stroke(); ctx.setLineDash([]);
+      this.addHit("savefactory", f.id, f, { r: [a.x, a.y, w, h] }, 2);
+      if (this.opts.labels && z > 0.08) this.label(`Your factory ${f.id}: ${f.size} buildings`, a.x + w / 2, a.y - 10, "#fff", "rgba(60,40,110,.92)", null, true);
+    }
+    // buildings once zoomed in
+    if (z > 0.45) {
+      const redraw = () => this.draw();
+      for (const bld of sv.buildings) {
+        const p = this.toScreen(bld);
+        if (p.x < -20 || p.y < -20 || p.x > this.w + 20 || p.y > this.h + 20) continue;
+        const sz = Math.max(6, Math.min(22, 10 * z));
+        ctx.fillStyle = bld.k === "power" ? "rgba(255,181,71,.9)" : bld.k === "logistics" ? "rgba(91,184,200,.9)" : bld.k === "extractor" ? "rgba(76,208,138,.9)" : "rgba(184,155,255,.9)";
+        ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+        if (sz >= 14) { const img = canvasIcon(bld.t, redraw); if (img && img.complete && img.naturalWidth) ctx.drawImage(img, p.x - sz / 2 + 1, p.y - sz / 2 + 1, sz - 2, sz - 2); }
+      }
+    }
+    // named train stations
+    for (const [i, st] of sv.stations.entries()) {
+      const p = this.toScreen(st);
+      if (p.x < -40 || p.y < -40 || p.x > this.w + 40 || p.y > this.h + 40) continue;
+      const hot = this.isHot("savestation", i);
+      ctx.fillStyle = hot ? "#fff" : "rgba(20,24,30,.95)";
+      ctx.fillRect(p.x - 6, p.y - 6, 12, 12);
+      ctx.strokeStyle = "#b89bff"; ctx.lineWidth = 2; ctx.strokeRect(p.x - 6, p.y - 6, 12, 12);
+      this.addHit("savestation", i, st, { c: [p.x, p.y, 10] }, 5);
+      if (this.opts.labels && z > 0.25) this.label(st.name, p.x + 10, p.y - 10, "#fff", "rgba(20,24,30,.92)", "#b89bff");
+    }
+  }
+
   /* ---------- nodes ---------- */
 
   drawNodes() {
@@ -512,6 +570,13 @@ export class MapView {
         ctx.lineWidth = used ? 2.5 : 1;
         ctx.strokeStyle = used ? "#fff" : "rgba(15,20,24,.85)";
         ctx.stroke();
+      }
+      if (this.saveUsed?.has(n.id)) {
+        // already mined in the player's save: a small purple pickaxe badge
+        const bx = s.x + R * 0.75, by = s.y - R * 0.75;
+        ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#7c4dff"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx - 2.5, by + 2.5); ctx.lineTo(bx + 2.5, by - 2.5); ctx.moveTo(bx - 1, by - 3); ctx.quadraticCurveTo(bx + 3, by - 3, bx + 3, by + 1); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.3; ctx.stroke();
       }
       if (this.excluded.has(n.id)) {
         ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 2;
