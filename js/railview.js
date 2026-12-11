@@ -6,6 +6,12 @@ import { RAIL } from "./rail.js";
 
 const BLOCK_COLOURS = ["#e5533d", "#f28c28", "#f2c230", "#9ad14f", "#3ec1d3", "#3d7cff", "#9b6dff", "#e056c9", "#d9774a", "#5ad19a", "#c9a0ff", "#ff8fa3"];
 export const JUNCTION_GREEN = "#3ddc47";
+// "direction" colouring: towards the hub (loaded) warm, away from it (empty) cool; each extra pair a shade lighter
+const DIR_COLOURS = { in: ["#ff9f43", "#ffb86b", "#ffcf96", "#ffe0b8"], out: ["#4aa3ff", "#77baff", "#a3d0ff", "#c6e2ff"] };
+export function laneColour(inbound, pair) {
+  const list = inbound ? DIR_COLOURS.in : DIR_COLOURS.out;
+  return list[Math.min(pair, list.length - 1)];
+}
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const add = (p, v, k = 1) => ({ x: p.x + v.x * k, y: p.y + v.y * k });
@@ -166,11 +172,24 @@ export function drawPath(ctx, path, opt, S) {
     lanes.push({ pts: offset(centre, o), sign: 1, p });  // A to B, on the right
     lanes.push({ pts: offset(back, o), sign: -1, p });   // B to A, on its own right
   }
-  for (const ln of lanes) ln.length = polyLength(ln.pts);
+  for (const ln of lanes) {
+    ln.length = polyLength(ln.pts);
+    ln.inbound = opt.inboundSign != null ? ln.sign === opt.inboundSign : null;
+  }
   const blocks = Math.max(1, Math.min(opt.blocks || 1, Math.floor(L / 18)));
+  const byDirection = opt.colourMode === "direction" && !opt.single;
   for (const ln of lanes) {
     for (let k = 0; k < blocks; k++) {
-      track(ctx, slice(ln.pts, (ln.length * k) / blocks, (ln.length * (k + 1)) / blocks), opt.colour || blockColour(`${opt.key}:${ln.sign}:${ln.p}:${k}`), S);
+      const colour = opt.colour || (byDirection ? laneColour(ln.inbound, ln.p) : blockColour(`${opt.key}:${ln.sign}:${ln.p}:${k}`));
+      track(ctx, slice(ln.pts, (ln.length * k) / blocks, (ln.length * (k + 1)) / blocks), colour, S);
+    }
+    if (byDirection && blocks > 1 && S.detail >= 1) {
+      // block boundaries as dark ticks across the track
+      for (let k = 1; k < blocks; k++) {
+        const q = pointAt(ln.pts, (ln.length * k) / blocks), n = right(q.dir), h = S.bw / 2 + 1;
+        ctx.beginPath(); ctx.moveTo(q.x - n.x * h, q.y - n.y * h); ctx.lineTo(q.x + n.x * h, q.y + n.y * h);
+        ctx.strokeStyle = "rgba(10,14,18,.95)"; ctx.lineWidth = 1.6; ctx.stroke();
+      }
     }
     if (S.detail >= 1 && !opt.single) {
       const every = S.detail >= 2 ? 110 : 160;
@@ -190,31 +209,57 @@ export function drawPath(ctx, path, opt, S) {
   return lanes;
 }
 
-/** Trains moving along the lanes of a line. Loaded trains run towards the hub. */
+/**
+ * Trains moving along the lanes of a line. Loaded trains run towards the hub.
+ * Trains on one track keep at least one signal block plus a train length
+ * apart (opt.blockLength, m), so two trains are never in the same block and
+ * can never touch; each train is drawn no wider than its own track.
+ */
 export function drawTrains(ctx, lanes, opt, S, t) {
   if (!lanes.length || !opt.tph) return;
-  const speed = RAIL.speed * S.z * 7;              // px per second, sped up 7x so you can watch it
-  const perLane = opt.tph / Math.max(1, lanes.length / 2);
-  const spacing = Math.max(26, (RAIL.speed * S.z) * (3600 / perLane)); // px between trains on one lane
-  const len = Math.max(7, opt.trainLen * S.z);
+  const timeScale = 7;                              // sped up so you can watch it
+  const speed = RAIL.speed * S.z * timeScale;       // px per second
+  const perLane = opt.tph / Math.max(1, lanes.filter((l) => l.sign !== -1).length);
+  const len = Math.max(5, opt.trainLen * S.z);
+  // real spacing from the timetable, never less than the block rule (and never touching on screen)
+  const blockRule = ((opt.blockLength || RAIL.minBlock) + opt.trainLen) * S.z;
+  const spacing = Math.max(blockRule, RAIL.speed * S.z * (3600 / Math.max(1, perLane)), len * 2 + 8);
+  const width = Math.max(1.4, Math.min(S.bw + 0.4, S.ds * 0.75));
+  const line = (pts, colour, w) => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.stroke(); };
   for (const ln of lanes) {
-    const loaded = (ln.sign === -1) === (opt.loadedTowards === "A");
-    const off = (t * speed + ln.p * 13 + (ln.sign > 0 ? 0 : spacing / 2)) % spacing;
+    const loaded = ln.inbound != null ? ln.inbound : (ln.sign === -1) === (opt.loadedTowards === "A");
+    const off = (t * speed + ln.p * spacing * 0.37 + (ln.sign > 0 ? 0 : spacing / 2)) % spacing;
     for (let d = off; d < ln.length - len; d += spacing) {
       const body = slice(ln.pts, d, d + len);
       if (body.length < 2) continue;
-      const line = (pts, colour, w) => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.stroke(); };
       ctx.lineCap = "round";
-      line(body, "rgba(10,14,18,.95)", S.bw + 2.4);
-      line(body, loaded ? "#ffb547" : "#c9d1d9", S.bw + 0.6);
+      line(body, "rgba(10,14,18,.95)", width + 1.6);
+      line(body, loaded ? "#ffd27a" : "#e8eef5", width);
       if (len > 12) { // locomotives at both ends
         const k = Math.min(5, len * 0.22);
-        line(slice(ln.pts, d, d + k), "#e5533d", S.bw + 0.6);
-        line(slice(ln.pts, d + len - k, d + len), "#e5533d", S.bw + 0.6);
+        line(slice(ln.pts, d, d + k), "#e5533d", width);
+        line(slice(ln.pts, d + len - k, d + len), "#e5533d", width);
       }
       ctx.lineCap = "butt";
     }
   }
+}
+
+/** A direction label beside the middle of a lane: "→ HUB" or "→ A, B". */
+export function laneLabel(ctx, ln, text, S, colour) {
+  if (S.detail < 1 || ln.length < 120) return;
+  // the two directions label at different points, so the labels never sit on top of each other
+  const q = pointAt(ln.pts, ln.length * (ln.inbound ? 0.33 : 0.67) + ln.p * 18);
+  const n = right(q.dir);
+  const p = add(q, n, S.bw / 2 + (S.detail >= 2 ? 14 : 10));
+  ctx.font = "700 10.5px 'Barlow Semi Condensed', sans-serif";
+  const w = ctx.measureText(text).width + 8;
+  ctx.fillStyle = "rgba(15,20,24,.88)";
+  ctx.fillRect(p.x - w / 2, p.y - 7, w, 14);
+  ctx.fillStyle = colour;
+  ctx.textAlign = "center";
+  ctx.fillText(text, p.x, p.y + 4);
+  ctx.textAlign = "left";
 }
 
 /** Radius in pixels kept free for a junction's curves. */

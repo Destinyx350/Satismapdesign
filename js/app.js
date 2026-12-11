@@ -56,7 +56,7 @@ const state = {
   designer: "mk3",
   planMode: "factory",
   world: { train: true, drone: true, hubMode: "best", hubName: "HUB", hub: null, sel: { mode: "filter", resources: null, purities: null, off: [], on: [] } },
-  mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true },
+  mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true, trackColours: "direction" },
   saveOpts: { avoidUsed: true, show: true },
   source: "nodes",        // the active factory's raw resources: "nodes" or "hub" (a world-mining hub)
   factories: [],          // every factory; the active one is mirrored in the fields above
@@ -128,7 +128,7 @@ function shareDiscussionUrl() {
 function fixWorldState() {
   state.world = { ...JSON.parse(JSON.stringify(WORLD_DEFAULT)), ...(state.world || {}) };
   state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
-  state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, ...(state.mapOpts || {}) };
+  state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, trackColours: "direction", ...(state.mapOpts || {}) };
   state.saveOpts = { avoidUsed: true, show: true, ...(state.saveOpts || {}) };
   if (!Array.isArray(state.factories) || !state.factories.length) {
     state.factories = [Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]))];
@@ -2194,7 +2194,11 @@ function bindSearch() {
 /* ---------- map style ---------- */
 function bindMapStyle() {
   const o = state.mapOpts;
-  map.opts = { grid: o.grid, labels: o.labels, icons: o.icons, animate: o.animate };
+  map.opts = { grid: o.grid, labels: o.labels, icons: o.icons, animate: o.animate, trackColours: o.trackColours };
+  $$('input[name="trackcol"]').forEach((r) => {
+    r.checked = r.value === o.trackColours;
+    r.addEventListener("change", () => { o.trackColours = r.value; map.opts.trackColours = r.value; save(); renderLegend(); map.draw(); });
+  });
   $$('input[name="maplayer"]').forEach((r) => {
     r.checked = r.value === o.layer;
     r.addEventListener("change", () => { o.layer = r.value; map.setLayer(r.value); save(); });
@@ -2245,6 +2249,7 @@ function renderLegend() {
   $("#legend").innerHTML =
     Object.entries(MODE_COLORS).map(([m, c]) => `<span><i style="border-color:${c}"></i>${modeName(m)}</span>`).join("") +
     `<span><i style="border-color:#ffb547;border-top-width:9px"></i>Factory</span>` +
+    (state.mapOpts?.trackColours !== "blocks" ? `<span><i style="border-color:#ff9f43"></i>Track to the hub (loaded)</span><span><i style="border-color:#4aa3ff"></i>Track away (empty)</span>` : "") +
     `<span><b class="sigdot p">P</b>Path signal</span><span><b class="sigdot b">B</b>Block signal</span><span><i style="border-color:#3ddc47;border-top-width:6px"></i>Junction</span>`;
 }
 

@@ -2,7 +2,7 @@
 // and transport routes.
 import { WORLD, PURITY } from "./logistics.js";
 import { canvasIcon } from "./icons.js";
-import { railScale, drawLine, drawTrains, drawJunction, drawStation, junctionRadius, legDirections, signal } from "./railview.js";
+import { railScale, drawLine, drawTrains, drawJunction, drawStation, junctionRadius, legDirections, signal, laneLabel, laneColour } from "./railview.js";
 import { trainLength } from "./rail.js";
 
 export const RESOURCE_COLORS = {
@@ -644,12 +644,13 @@ export class MapView {
         const S = railScale(this.view.scale);
         if (hot) strokePath(ctx, pts, "rgba(255,255,255,.3)", S.ds * 2 + 16);
         const half = this.factoryShape().side * this.view.scale / 2;
-        const lanes = drawLine(ctx, a, b, { path: pts, ra: 16, rb: Math.max(16, half), pairs: 1, single: trains <= 1, blocks: trains > 1 ? Math.max(2, Math.floor(r.distance * 1.2 / 250)) : 1, key: r.from }, S);
+        const lanes = drawLine(ctx, a, b, { path: pts, colourMode: this.opts.trackColours || "direction", inboundSign: 1, ra: 16, rb: Math.max(16, half), pairs: 1, single: trains <= 1, blocks: trains > 1 ? Math.max(2, Math.floor(r.distance * 1.2 / 250)) : 1, key: r.from }, S);
         if (trains > 1 && S.detail >= 1) {
           const u = { x: (b.x - a.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1), y: (b.y - a.y) / (Math.hypot(b.x - a.x, b.y - a.y) || 1) };
           for (const [p, k] of [[{ x: a.x + u.x * 22 - u.y * (S.ds + 6), y: a.y + u.y * 22 + u.x * (S.ds + 6) }, "B"], [{ x: a.x + u.x * 22 + u.y * (S.ds + 6), y: a.y + u.y * 22 - u.x * (S.ds + 6) }, "P"]]) signal(ctx, p, k, S);
         }
-        if (this.animating()) drawTrains(ctx, lanes, { tph: trains * 3600 / ((2 * r.distance) / 25 + 60), trainLen: 100, loadedTowards: "B" }, S, this.t);
+        if (this.animating()) drawTrains(ctx, lanes, { tph: trains * 3600 / ((2 * r.distance) / 25 + 60), trainLen: 100, blockLength: 250, loadedTowards: "B" }, S, this.t);
+        if (this.opts.labels && trains > 1) for (const ln of lanes) if (ln.p === 0) laneLabel(ctx, ln, ln.inbound ? "→ factory (loaded)" : `→ ${r.from} (empty)`, S, laneColour(ln.inbound, 0));
         this.addHit("route", r.from, r, { line: pts, w: 10 }, 1);
         if (this.opts.labels && Math.hypot(b.x - a.x, b.y - a.y) > 140) {
           const total = Object.values(r.items).reduce((s, v) => s + v, 0);
@@ -941,6 +942,15 @@ export class MapView {
     const Rof = (i) => J[i]?.R ?? 10;
     const visible = (a, b) => !(Math.max(a.x, b.x) < -60 || Math.min(a.x, b.x) > this.w + 60 || Math.max(a.y, b.y) < -60 || Math.min(a.y, b.y) > this.h + 60);
     // lines
+    // hovering a stretch lights up its whole line: towards the hub and out to its outposts
+    const lineSet = new Set();
+    const hotRail = [this.hoverHit, this.focus].find((h) => h && h.type === "rail");
+    if (hotRail) {
+      const byTo = new Map(net.edges.map((e, k) => [e.to, k]));
+      for (let k = hotRail.key; k != null && k >= 0;) { lineSet.add(k); const up = byTo.get(net.edges[k].from); k = up; }
+      const stack = [net.edges[hotRail.key].to];
+      while (stack.length) { const pt = stack.pop(); net.edges.forEach((e, k) => { if (e.from === pt) { lineSet.add(k); stack.push(e.to); } }); }
+    }
     const lanesOf = [];
     net.edges.forEach((e, i) => {
       const A = scr(e.a), B = scr(e.b);
@@ -960,8 +970,16 @@ export class MapView {
         return;
       }
       const path = (e.path || [e.a, e.b]).map(scr);
-      if (hot) strokePath(ctx, path, "rgba(255,255,255,.28)", (S.ds / 2 + (e.tracks - 1) * S.pair) * 2 + S.bw + 14);
-      lanesOf.push(drawLine(ctx, A, B, { path, ra: Rof(e.from), rb: Rof(e.to), pairs: e.tracks, blocks: e.blocks, key: i }, S));
+      if (hot || lineSet.has(i)) strokePath(ctx, path, hot ? "rgba(255,255,255,.34)" : "rgba(255,255,255,.18)", (S.ds / 2 + (e.tracks - 1) * S.pair) * 2 + S.bw + 14);
+      const lanes = drawLine(ctx, A, B, { path, ra: Rof(e.from), rb: Rof(e.to), pairs: e.tracks, blocks: e.blocks, key: i, colourMode: this.opts.trackColours || "direction", inboundSign: -1 }, S);
+      lanesOf.push(lanes);
+      // which track is which: "→ HUB" on the loaded tracks, "→ outposts" on the empty ones
+      if (this.opts.labels && (hot || lineSet.has(i) || S.detail >= 2)) for (const ln of lanes) {
+        if (ln.p > 0 && S.detail < 2) continue;
+        const pair = e.tracks > 1 ? ` (pair ${ln.p + 1})` : "";
+        const dest = e.outposts.length > 4 ? `${e.outposts.slice(0, 3).join(", ")} +${e.outposts.length - 3}` : e.outposts.join(", ");
+        laneLabel(ctx, ln, ln.inbound ? `→ ${w.hubName}${pair}` : `→ ${dest}${pair}`, S, laneColour(ln.inbound, ln.p));
+      }
       this.addHit("rail", i, e, { line: path, w: S.ds / 2 + (e.tracks - 1) * S.pair + S.bw + 4 }, 1);
     });
     if (grow < 1) return;
@@ -985,7 +1003,7 @@ export class MapView {
     // trains
     if (anim && S.z > 0.06) net.edges.forEach((e, i) => {
       const lanes = lanesOf[i];
-      if (lanes) drawTrains(ctx, lanes, { tph: e.trainsPerHour, trainLen: e.trainLength, loadedTowards: "A" }, S, this.t);
+      if (lanes) drawTrains(ctx, lanes, { tph: e.trainsPerHour, trainLen: e.trainLength, blockLength: e.blockLength, loadedTowards: "A" }, S, this.t);
     });
   }
 

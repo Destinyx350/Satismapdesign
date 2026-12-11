@@ -188,7 +188,7 @@ details.group[open] > summary::after { content: "−"; }
 .legend {
   position: absolute; z-index: 4; left: 10px; bottom: 10px; background: rgba(21, 25, 30, 0.92);
   border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; font-size: 12px;
-  display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 340px;
+  display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 380px;
 }
 .legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .legend i { display: inline-block; width: 18px; height: 0; border-top: 4px solid; border-radius: 2px; }
