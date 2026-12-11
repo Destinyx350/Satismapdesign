@@ -690,3 +690,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .prows li span { flex: 1; }
 .prows li.part { opacity: 1; }
 .prows li.done { opacity: 1; color: #4cd08a; }
+.stagepick { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.stagepick input { width: 64px; }
+.stageparts, .stagems { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.stageparts li { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.stageparts li span { flex: 1; }
+.stageparts small, .stagems small { color: var(--muted, #9aa6b2); }
+.stagems li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; }
+.stagems .mcost { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1; font-size: 12px; }
+.stagems .mcost span { display: inline-flex; align-items: center; gap: 2px; }
+.stagems button { grid-column: 2; grid-row: 1 / span 2; }

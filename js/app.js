@@ -15,6 +15,7 @@ import { decodeTerrain, elevationGrid, routePath, nearestWater } from "./terrain
 import { planPower, POWER_TYPES } from "./power.js";
 import { viewBlueprint, readBlueprint } from "./bpviewer.js";
 import { factoryProgress, worldProgress } from "./progress.js";
+import { currentStage, ratesFor, missingUnlocks, suggestMilestones } from "./stages.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL, trainLength } from "./rail.js";
 import { kitPieces, layoutPiece, buildPiece, designerFor, pieceFileName, KIT_DEFAULTS } from "./railkit.js";
@@ -65,6 +66,7 @@ const state = {
   mapOpts: { layer: "map", grid: true, labels: true, icons: true, animate: true, trackColours: "direction" },
   saveOpts: { avoidUsed: true, show: true },
   power: { type: "coal" }, // power plant for the active factory: coal, fuel, turbofuel, nuclear or none
+  stage: { phase: null, hours: 4 }, // game-stage planner: phase to plan (null: from the save) and hours to deliver in
   source: "nodes",        // the active factory's raw resources: "nodes" or "hub" (a world-mining hub)
   factories: [],          // every factory; the active one is mirrored in the fields above
   active: 0,
@@ -74,6 +76,7 @@ const FACTORY_COLOURS = ["#ffb547", "#4cd08a", "#e056c9", "#3ec1d3", "#f28c28", 
 let others = []; // plans of the factories that are not being edited: { i, name, colour, plan, lg }
 const SAVE_STORE = "satismapdesign-save-v1";
 let terrain = null;     // { grid, elev } for routing railways and roads over the ground
+let stages = null;      // Space Elevator phases and milestones, see js/stages.js
 let saveSummary = null; // summary of the player's own save, see js/savefile.js
 let schematicTable = null;
 const WORLD_DEFAULT = JSON.parse(JSON.stringify(state.world));
@@ -137,6 +140,8 @@ function fixWorldState() {
   state.world.sel = { ...WORLD_DEFAULT.sel, ...(state.world.sel || {}) };
   state.mapOpts = { layer: "map", grid: true, labels: true, icons: true, animate: true, trackColours: "direction", ...(state.mapOpts || {}) };
   state.saveOpts = { avoidUsed: true, show: true, ...(state.saveOpts || {}) };
+  state.power = { type: "coal", ...(state.power || {}) };
+  state.stage = { phase: null, hours: 4, ...(state.stage || {}) };
   if (!Array.isArray(state.factories) || !state.factories.length) {
     state.factories = [Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]))];
     state.active = 0;
@@ -174,6 +179,7 @@ async function boot() {
     fetch("data/blueprint-templates.json").then((r) => r.json()).then((t) => { T = t; if (plan) { computeBlueprints(); renderPlatform(); updateMap(); } if (worldPlan) { worldBp = null; renderWorld(); } }).catch(() => {});
     data = d;
     worldNodes = wn;
+    fetch("data/stages.json").then((r) => r.json()).then((st) => { stages = st; renderStage(); }).catch(() => {});
     fetch("data/terrain.json").then((r) => r.json()).then((tj) => {
       const grid = decodeTerrain(tj);
       terrain = { grid, elev: elevationGrid(grid, worldNodes) };
@@ -1164,6 +1170,69 @@ function worldProgressHtml() {
   if (!saveSummary || !worldPlan) return "";
   const pr = worldProgress(data, worldPlan, saveSummary);
   return `<h3>Progress in your save</h3>${progressHtml(pr, state.saveOpts.avoidUsed ? "Nodes you already mine are left out of this plan; turn off <i>Skip the nodes I already mine</i> under Your save to count them." : "")}`;
+}
+
+
+/* ---------- game-stage planner ---------- */
+function renderStage() {
+  const el = $("#stage-info");
+  if (!el || !stages || !data) return;
+  const st0 = state.stage || { phase: null, hours: 4 };
+  const fromSave = saveSummary ? currentStage(stages, saveSummary.schematics) : null;
+  const cur = currentStage(stages, saveSummary?.schematics || null, st0.phase != null ? st0.phase - 1 : fromSave ? null : 0);
+  const next = stages.phases.find((p) => p.phase === (st0.phase ?? cur.nextPhase)) || stages.phases[0];
+  const hours = Math.max(0.5, +st0.hours || 4);
+  const rates = ratesFor(next.parts, hours);
+  // what the player can't make yet with their unlocks (only known with a save)
+  const u = saveUnlocks();
+  let missing = [];
+  if (u && schematicTable) {
+    const inTable = new Set(Object.values(schematicTable.schematics).flatMap((x) => x.recipes));
+    const have = new Set(u.recipes);
+    const unlocked = { has: (r) => have.has(r) || !inTable.has(r) };
+    missing = missingUnlocks(data, stages, Object.keys(next.parts), unlocked).filter((m) => m.milestone);
+  }
+  const ms = [...new Map(missing.map((m) => [m.milestone.id, m.milestone])).values()];
+  const sugg = fromSave ? suggestMilestones(cur.open, 5) : [];
+  el.innerHTML = `
+    ${fromSave ? `<p class="hint-text" style="margin-top:0">From your save: Space Elevator phase ${fromSave.phasesDone} delivered, ${fromSave.open.length} milestone${fromSave.open.length === 1 ? "" : "s"} still to buy in the tiers you have open.</p>`
+      : '<p class="hint-text" style="margin-top:0">Pick the Space Elevator phase you are working on (or load your save) and how fast you want to deliver it. The planner makes a factory for those parts.</p>'}
+    <div class="stagepick">
+      <label>Phase <select id="stage-phase">${stages.phases.map((p) => `<option value="${p.phase}" ${p.phase === next.phase ? "selected" : ""}>${p.phase}: ${esc(p.name)}</option>`).join("")}</select></label>
+      <label>in <input id="stage-hours" type="number" min="0.5" max="200" step="0.5" value="${hours}"> h</label>
+    </div>
+    <ul class="stageparts">${Object.entries(next.parts).map(([id, n]) => `<li>${icon(id, 24)}<span><b>${fmt(n)}×</b> ${esc(itemName(data, id))}</span><small>${fmt(rates[id])}/min</small></li>`).join("")}</ul>
+    <p class="hint-text">Delivering it opens ${next.unlocksTiers.length ? `tier${next.unlocksTiers.length > 1 ? "s" : ""} ${next.unlocksTiers.join(" and ")}` : "the launch of Project Assembly"}.</p>
+    ${ms.length ? `<p class="warn">Your save can't make all of this yet. Buy first: ${ms.map((m) => `<b>${esc(m.name)}</b> (tier ${m.tier})`).join(", ")}, for ${[...new Set(missing.map((m) => itemName(data, m.item)))].slice(0, 6).map(esc).join(", ")}.</p>` : ""}
+    <button class="btn small accent" id="stage-plan">Plan a factory for phase ${next.phase}</button>
+    ${sugg.length ? `<p class="plabel">Milestones to buy next</p>
+      <ul class="stagems">${sugg.map((m) => `<li><span><b>${esc(m.name)}</b> <small>tier ${m.tier}${m.buildings.length ? ` · ${esc(m.buildings.slice(0, 3).join(", ").replace(/([a-z])([A-Z])/g, "$1 $2"))}` : ""}</small></span>
+        <span class="mcost">${Object.entries(m.cost).map(([i, n]) => `<span title="${esc(itemName(data, i))}">${icon(i, 18)}${fmt(n)}</span>`).join("")}</span>
+        <button class="btn small ghost" data-msplan="${esc(m.id)}">Plan parts</button></li>`).join("")}</ul>` : ""}`;
+  $("#stage-phase").addEventListener("change", (e) => { state.stage = { ...st0, phase: +e.target.value }; save(); renderStage(); });
+  $("#stage-hours").addEventListener("change", (e) => { state.stage = { ...st0, hours: Math.max(0.5, +e.target.value || 4) }; save(); renderStage(); });
+  $("#stage-plan").addEventListener("click", () => planStageFactory(`Phase ${next.phase}`, rates));
+  $$("[data-msplan]").forEach((b) => b.addEventListener("click", () => {
+    const m = stages.milestones.find((x) => x.id === b.dataset.msplan);
+    if (m) planStageFactory(m.name.slice(0, 16), ratesFor(m.cost, 1));
+  }));
+}
+
+/** A factory making these parts (rates per minute), designed straight away: the open one if it is empty, else a new one. */
+function planStageFactory(name, rates) {
+  if (state.planMode !== "factory") setPlanMode("factory", true);
+  storeActive();
+  if (state.targets.length) {
+    state.factories.push({ targets: [], site: null, autoSite: true, routeOverrides: {}, factoryName: name.slice(0, 16), source: "nodes" });
+    switchFactory(state.factories.length - 1);
+  }
+  state.factoryName = name.slice(0, 16);
+  state.targets = Object.entries(rates).filter(([, r]) => r > 0).map(([item, rate]) => ({ item, rate }));
+  storeActive();
+  save();
+  renderFactoryBar(); renderTargets(); renderQuick();
+  design({ frame: true });
+  flash(`${name}: a factory for ${state.targets.length} part${state.targets.length === 1 ? "" : "s"}.`);
 }
 
 /* ---------- several factories ---------- */
@@ -2503,6 +2572,7 @@ function loadSave(file) {
     state.hintSeen = true; $("#first-hint").hidden = true; save();
     renderSaveInfo();
     renderNodesTab();
+    renderStage();
     if (plan && state.planMode === "factory") renderSummary();
     if (worldPlan && state.planMode === "world") renderWorld();
     updateMap();
@@ -2550,7 +2620,7 @@ function renderSaveInfo() {
     saveSummary = null;
     try { localStorage.removeItem(SAVE_STORE); } catch { /* ignore */ }
     el.innerHTML = '<p class="hint-text" style="margin-top:0">Save forgotten. Load another one any time.</p>';
-    renderNodesTab(); updateMap();
+    renderNodesTab(); renderStage(); updateMap();
   });
 }
 
