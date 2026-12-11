@@ -14,6 +14,7 @@ import { unlocksFromSchematics } from "./savefile.js";
 import { decodeTerrain, elevationGrid, routePath, nearestWater } from "./terrain.js";
 import { planPower, POWER_TYPES } from "./power.js";
 import { viewBlueprint, readBlueprint } from "./bpviewer.js";
+import { factoryProgress, worldProgress } from "./progress.js";
 import { railScale, drawLine, drawJunction, drawStation as drawRailStation, legDirections } from "./railview.js";
 import { RAIL, trainLength } from "./rail.js";
 import { kitPieces, layoutPiece, buildPiece, designerFor, pieceFileName, KIT_DEFAULTS } from "./railkit.js";
@@ -579,6 +580,7 @@ function renderWorld() {
     </tbody></table>
     ${worldCostHtml(w)}
     ${w.network.rail ? railSectionHtml(w) : ""}
+    ${worldProgressHtml()}
     <p class="fine">Trains run on a shared network: a spanning tree from the hub to every train outpost (${fmt(w.network.trackLength)} m of route), laid as double track so trains pass both ways, with more track pairs where one pair can't carry the traffic. Each train has a locomotive at each end. Stations are sized for one train (up to 8 cars); routes that need more run several trains that take turns, with waiting bays in front of the station.</p>
     <div class="row" style="margin-top:12px">
       <button class="btn" id="w-copy-link">Copy share link</button>
@@ -1135,6 +1137,35 @@ function renderViewer() {
   if (v) requestAnimationFrame(() => { const c = $("#bpv-canvas"); if (viewer.mode === "top") drawTop(c, v); else drawIso(c, v, { cutaway: true }); });
 }
 
+
+/* ---------- progress from the player's save ---------- */
+function progressBar(share) {
+  return `<span class="pbar"><i style="width:${Math.round(share * 100)}%"></i></span>`;
+}
+function progressHtml(pr, note) {
+  return `<div class="progress">
+    <div class="pmain"><b>${Math.round(pr.share * 100)}%</b> built ${progressBar(pr.share)} <small>${pr.done} of ${pr.need} things</small></div>
+    ${note ? `<p class="hint-text">${note}</p>` : ""}
+    ${pr.groups.map((g) => `<details ${g.share < 1 && g.rows.length <= 12 ? "open" : ""}><summary><b>${esc(g.group)}</b> ${progressBar(g.share)} <small>${g.done} / ${g.need}</small></summary>
+      <ul class="prows">${g.rows.map((r) => `<li class="${r.done >= r.need ? "done" : r.done ? "part" : ""}">${icon(r.icon, 20)}<span>${esc(r.label)}</span><small>${r.done} / ${r.need}</small></li>`).join("")}</ul></details>`).join("")}
+  </div>`;
+}
+function factoryProgressHtml() {
+  if (!saveSummary || !plan || !lg) return "";
+  const g = buildGuide(data, plan, lg, { name: state.factoryName || "HQ", nodes: allNodes() });
+  const pr = factoryProgress(data, plan, lg, g, pw, saveSummary);
+  const notes = [];
+  if (!pr.area.buildings) notes.push(`None of your save's machines stand on this factory's site (x ${Math.round(pr.area.site.x)}, y ${Math.round(pr.area.site.y)}). Place the factory where you are building it (Place factory on the map) to count what's there.`);
+  else notes.push(`Counting the ${pr.area.buildings} machines and generators of your save within ${Math.round(pr.area.half)} m of the factory site.`);
+  if (state.saveOpts.avoidUsed) notes.push("Nodes you already mine are skipped by this plan, so mined nodes aren't counted here; turn off <i>Skip the nodes I already mine</i> under Your save to track them.");
+  return `<h3>Progress in your save</h3>${progressHtml(pr, notes.join(" "))}<p class="hint-text">From <b>${esc(saveSummary.name)}</b> (${esc(saveSummary.file || "your save")}). Load a newer save under <i>Your save</i> to update it.</p>`;
+}
+function worldProgressHtml() {
+  if (!saveSummary || !worldPlan) return "";
+  const pr = worldProgress(data, worldPlan, saveSummary);
+  return `<h3>Progress in your save</h3>${progressHtml(pr, state.saveOpts.avoidUsed ? "Nodes you already mine are left out of this plan; turn off <i>Skip the nodes I already mine</i> under Your save to count them." : "")}`;
+}
+
 /* ---------- several factories ---------- */
 function activeFactory() {
   return Object.fromEntries(FACTORY_FIELDS.map((k) => [k, JSON.parse(JSON.stringify(state[k] ?? null))]));
@@ -1394,6 +1425,7 @@ function renderSummary() {
     </tbody></table>
     <p class="hint-text">Covered by ${gens}.</p>
     ${powerHtml()}
+    ${factoryProgressHtml()}
     ${lg.supply && Object.keys(lg.supply.items).length ? `<h3>From ${esc(lg.supply.name)}</h3>
       ${Object.entries(lg.supply.items).map(([r, v]) => `<div class="res-row">${icon(r, 28)}<span>${esc(itemName(data, r))}<br><small class="fine">delivered by the world-mining hub</small></span><span class="num">${fmt(v)}<small>/min</small></span></div>`).join("")}
       <p class="fine">The factory stands ${fmt(lg.supply.distance)} m from ${esc(lg.supply.name)}: belt the hub's unload buffers straight into its input manifolds.</p>` : ""}
@@ -2306,7 +2338,8 @@ function renderPopup() {
       <div class="pitems">${Object.entries(f.counts).sort(([, a], [, b]) => b - a).map(([k, v]) => `<span class="ioi">${icon(k, 24)} <b>${v}×</b> ${esc(itemName(data, k))}</span>`).join("")}</div>
       ${recs.length ? `<p class="plabel">Making</p><div class="pitems">${recs.map(([r, v]) => { const rec = data.recipes[r]; return rec ? `<span class="ioi">${icon(rec.out[0][0], 22)} ${esc(rec.name)} <small>(${v} machine${v > 1 ? "s" : ""})</small></span>` : ""; }).join("")}</div>` : ""}
       ${statRow([["Area", `${fmt(f.maxX - f.minX)} × ${fmt(f.maxY - f.minY)} m`], ["Centre", `x ${f.x}, y ${f.y} m`]])}`;
-    if (state.planMode === "factory") act("site-next", "Build my next factory beside it", "accent");
+    if (state.planMode === "factory") act("site-here", "Plan on this site (track progress)", "accent");
+    if (state.planMode === "factory") act("site-next", "Build my next factory beside it", "");
     act("zoom-save", "Zoom in", "ghost");
   } else if (h.type === "savestation") {
     const st = h.data;
@@ -2424,6 +2457,13 @@ function popupAction(a, btn) {
       if (state.targets.length) design({ frame: true }); else { updateMap(); flash("Factory site set beside your factory. Add what to make and press Design."); }
       break;
     }
+    case "site-here": {
+      const f = h.data;
+      state.site = { x: Math.round(f.x), y: Math.round(f.y) };
+      state.autoSite = false; save(); closePopup();
+      if (state.targets.length) design({ frame: true }); else { updateMap(); flash("Factory site set on your factory. Add what it makes and press Design: the Summary then shows how much of it is built."); }
+      break;
+    }
     case "switch-factory": switchFactory(h.key); break;
     case "zoom-save": map.frame([{ x: h.data.minX, y: h.data.minY }, { x: h.data.maxX, y: h.data.maxY }], 60); break;
     case "copy-name-save": popCopy(h.data.name); break;
@@ -2463,6 +2503,8 @@ function loadSave(file) {
     state.hintSeen = true; $("#first-hint").hidden = true; save();
     renderSaveInfo();
     renderNodesTab();
+    if (plan && state.planMode === "factory") renderSummary();
+    if (worldPlan && state.planMode === "world") renderWorld();
     updateMap();
     if (saveSummary.factories.length) map.frame(saveSummary.factories.map((f) => ({ x: f.x, y: f.y })), 60);
     flash(`${saveSummary.name}: ${saveSummary.used.length} mined nodes, ${saveSummary.factories.length} factories found.`);

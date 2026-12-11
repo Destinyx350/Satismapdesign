@@ -678,3 +678,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .bpvwrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .bpvpic .kitpic.tall { height: 420px; }
 @media (max-width: 760px) { .bpvwrap { grid-template-columns: 1fr; } .bpvpic .kitpic.tall { height: 300px; } }
+.progress { margin: 6px 0 12px; }
+.progress .pmain { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 6px; }
+.progress .pmain b { font-size: 22px; color: #4cd08a; }
+.pbar { display: inline-block; flex: 1; min-width: 60px; max-width: 220px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; vertical-align: middle; }
+.pbar i { display: block; height: 100%; background: #4cd08a; }
+.progress details { margin: 4px 0; }
+.progress summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.prows { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.prows li { display: flex; align-items: center; gap: 6px; opacity: .75; }
+.prows li span { flex: 1; }
+.prows li.part { opacity: 1; }
+.prows li.done { opacity: 1; color: #4cd08a; }
